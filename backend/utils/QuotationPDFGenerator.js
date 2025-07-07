@@ -1,0 +1,547 @@
+const puppeteer = require('puppeteer');
+
+async function generateQuotationPDF(data) {
+  try {
+    const browser = await puppeteer.launch({
+      headless: 'new',
+      args: ['--no-sandbox', '--disable-setuid-sandbox']
+    });
+    const page = await browser.newPage();
+
+    const htmlContent = generateHTML(data);
+
+    await page.setContent(htmlContent, {
+      waitUntil: 'networkidle0'
+    });
+
+    const pdf = await page.pdf({
+      format: 'A4',
+      margin: {
+        top: '20px',
+        right: '20px',
+        bottom: '20px',
+        left: '20px'
+      },
+      printBackground: true
+    });
+
+    await browser.close();
+    return pdf;
+  } catch (error) {
+    console.error('PDF generation error:', error);
+    throw error;
+  }
+}
+
+function generateHTML(data) {
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(amount).replace('₹', '₹ ');
+  };
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Quotation - ${data.quotationNumber}</title>
+      <style>
+        @page {
+          size: A4;
+          margin: 0;
+        }
+        body {
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+          font-size: 12px;
+          line-height: 1.5;
+          color: #333;
+          padding: 0;
+          margin: 0;
+          background-color: #f9f9f9;
+        }
+        .container {
+          width: 100%;
+          max-width: 100%;
+          margin: 0 auto;
+          padding: 20px;
+          box-sizing: border-box;
+          background-color: white;
+          box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 20px;
+          border-bottom: 2px solid #333;
+          padding-bottom: 20px;
+        }
+        .company-info {
+          flex: 1;
+        }
+        .company-logo {
+          max-height: 80px;
+          margin-right: 20px;
+        }
+        .company-name {
+          font-size: 20px;
+          font-weight: bold;
+          margin-bottom: 5px;
+          color: #222;
+        }
+        .company-address {
+          margin-bottom: 5px;
+          color: #555;
+        }
+        .contact-info {
+          color: #555;
+        }
+        .document-info {
+          text-align: right;
+          flex: 0 0 250px;
+        }
+        .document-title {
+          font-size: 24px;
+          font-weight: bold;
+          margin-bottom: 10px;
+          color: #333;
+        }
+        .document-details {
+          background-color: #f0f0f0;
+          padding: 10px;
+          border-radius: 4px;
+        }
+        .billing-shipping {
+          display: flex;
+          justify-content: space-between;
+          margin-bottom: 20px;
+          gap: 20px;
+        }
+        .billing-box, .shipping-box {
+          flex: 1;
+          border: 1px solid #ddd;
+          padding: 15px;
+          border-radius: 4px;
+          background-color: #fafafa;
+        }
+        .box-title {
+          font-weight: bold;
+          margin-bottom: 10px;
+          color: #333;
+          border-bottom: 1px solid #ddd;
+          padding-bottom: 5px;
+        }
+        .items-table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-bottom: 20px;
+          table-layout: fixed;
+        }
+        .items-table th {
+          background-color: #333;
+          color: white;
+          padding: 10px;
+          text-align: center;
+          border: 1px solid #444;
+          font-weight: bold;
+          white-space: nowrap;
+        }
+        .items-table td {
+          padding: 8px 10px;
+          border: 1px solid #ddd;
+          vertical-align: top;
+        }
+        .items-table tr:nth-child(even) {
+          background-color: #f9f9f9;
+        }
+        .items-table tr:hover {
+          background-color: #f0f0f0;
+        }
+        .totals-section {
+          display: flex;
+          justify-content: flex-end;
+          margin-bottom: 20px;
+        }
+        .totals {
+          width: 300px;
+          border: 1px solid #ddd;
+          padding: 15px;
+          border-radius: 4px;
+          background-color: #fafafa;
+        }
+        .totals-row {
+          display: flex;
+          justify-content: space-between;
+          margin-bottom: 8px;
+        }
+        .tax-breakdown {
+          margin-top: 10px;
+          padding-top: 10px;
+          border-top: 1px dashed #ccc;
+        }
+        .grand-total {
+          font-weight: bold;
+          font-size: 14px;
+          border-top: 2px solid #333;
+          padding-top: 8px;
+          margin-top: 8px;
+        }
+        .amount-in-words {
+          padding: 10px;
+          background-color: #f5f5f5;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          margin-bottom: 20px;
+          font-style: italic;
+        }
+        .bank-details {
+          margin-bottom: 20px;
+          padding: 15px;
+          background-color: #f5f5f5;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+        }
+        .section-title {
+          font-weight: bold;
+          font-size: 14px;
+          margin-bottom: 10px;
+          color: #333;
+          border-bottom: 1px solid #ddd;
+          padding-bottom: 5px;
+        }
+        .terms {
+          margin-bottom: 30px;
+          padding: 15px;
+          background-color: #f5f5f5;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+        }
+        .terms ul {
+          margin: 0;
+          padding-left: 20px;
+        }
+        .terms li {
+          margin-bottom: 5px;
+        }
+        .signature {
+          margin-top: 40px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+        }
+        .signature-box {
+          position: relative;
+          text-align: right;
+          width: 250px;
+        }
+        .signature-line {
+          border-top: 1px solid #333;
+          width: 200px;
+          display: inline-block;
+          margin-bottom: 5px;
+        }
+        .stamp-image {
+          position: absolute;
+          right: 0;
+          top: -20px;
+          height: 120px;
+          opacity: 0.8;
+          z-index: 1;
+        }
+        .signature-image {
+          height: 100px;
+          position: relative;
+          z-index: 2;
+        }
+        .thank-you {
+          text-align: center;
+          margin-top: 100px;
+          font-size: 18px;
+          color: #555;
+        }
+        .footer {
+          margin-top: 30px;
+          padding-top: 10px;
+          border-top: 1px solid #ddd;
+          text-align: center;
+          font-size: 10px;
+          color: #777;
+        }
+        .page-break {
+          page-break-after: always;
+        }
+        .bold-text {
+          font-weight: bold;
+        }
+        .terms ul {
+        margin: 0;
+        padding-left: 20px;
+        list-style-type: decimal;
+        }
+        .terms li {
+        margin-bottom: 5px;
+        display: list-item;
+        }
+        .items-table td {
+        white-space: pre-wrap; /* This preserves whitespace and wraps text */
+        word-wrap: break-word; /* Breaks long words if needed */
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+          <div class="company-info">
+            ${data.billedFrom.companyLogo ? 
+              `<img src="data:image/png;base64,${data.billedFrom.companyLogo}" class="company-logo">` : ''}
+            <div class="company-name">${data.billedFrom.companyName}</div>
+            <div class="company-address">${data.billedFrom.companyAddress.replace(/\n/g, '<br>')}</div>
+            <div class="contact-info">
+              <div>Email: ${data.billedFrom.email}</div>
+              ${data.billedFrom.contact ? `<div>Phone: ${data.billedFrom.contact}</div>` : ''}
+              <div>${data.billedFrom.registrationType} No: ${data.billedFrom.registrationNumber}</div>
+              ${data.billedFrom.msmeUdyamRegNo ? 
+                `<div>MSME Udyam Reg. No.: ${data.billedFrom.msmeUdyamRegNo}</div>` : ''}
+            </div>
+          </div>
+          
+          <div class="document-info">
+            <div class="document-title">QUOTATION</div>
+            <div class="document-details">
+              <div><strong>Quotation No:</strong> ${data.quotationNumber}</div>
+              <div><strong>Date:</strong> ${formatDate(data.invoiceDate)}</div>
+              ${data.validUntil ? `<div><strong>Valid Until:</strong> ${formatDate(data.validUntil)}</div>` : ''}
+            </div>
+          </div>
+        </div>
+
+        ${data.quotationName ? `
+          <div style="margin-bottom: 20px; font-weight: bold; font-size: 14px;">
+            Subject: ${data.quotationName}
+          </div>
+        ` : ''}
+
+        <!-- Billing and Shipping -->
+        <div class="billing-shipping">
+          <div class="billing-box">
+            <div class="box-title">BILLED TO:</div>
+            <div class="bold-text">${data.billedTo.organizationName}</div>
+            <div>${data.billedTo.address.replace(/, /g, '<br>')}</div>
+            <div class="bold-text">${data.billedTo.documentType} No: ${data.billedTo.gstin}</div>
+            <div>State: ${data.billedTo.state} (Code: ${data.billedTo.stateCode})</div>
+          </div>
+          <div class="shipping-box">
+            <div class="box-title">SHIPPED TO:</div>
+            <div class="bold-text">${data.shippedTo.organizationName}</div>
+            <div>${data.shippedTo.address.replace(/, /g, '<br>')}</div>
+            <div class="bold-text">${data.shippedTo.documentType} No: ${data.shippedTo.gstin}</div>
+            <div>State: ${data.shippedTo.state} (Code: ${data.shippedTo.stateCode})</div>
+          </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="section-title">ITEM DETAILS</div>
+            <table class="items-table">
+            <thead>
+                <tr>
+                <th style="width: 5%;">Sr No</th>
+                <th style="width: 45%;">Description</th>
+                <th style="width: 8%;">Item No</th>
+                <th style="width: 10%;">HSN/SAC</th>
+                <th style="width: 8%;">Qty</th>
+                <th style="width: 7%;">Unit</th>
+                <th style="width: 15%;">Rate (₹)</th>
+                <th style="width: 15%;">Amount (₹)</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${data.items.map((item, index) => `
+                <tr>
+                    <td style="text-align: center;">#${index + 1}</td>
+                    <td style="white-space: pre-wrap;">${item.description || 'N/A'}</td>
+                    <td style="text-align: center;">${item.itemNumber || 'N/A'}</td>
+                    <td style="text-align: center;">${item.hsnSacCode || 'N/A'}</td>
+                    <td style="text-align: center;">${item.quantity}</td>
+                    <td style="text-align: center;">${item.unit || 'Nos'}</td>
+                    <td style="text-align: right;">₹${formatCurrency(item.rate).replace('₹ ', '')}</td>
+                    <td style="text-align: right;">₹${formatCurrency(item.amount).replace('₹ ', '')}</td>
+                </tr>
+                `).join('')}
+            </tbody>
+            </table>
+
+        <!-- Totals Section -->
+        <div class="totals-section">
+          <div class="totals">
+            <div class="totals-row">
+              <div>Total Taxable Value:</div>
+              <div>₹${formatCurrency(data.totalAmount).replace('₹ ', '')}</div>
+            </div>
+            
+            <div class="tax-breakdown">
+              <div style="font-weight: bold; margin-bottom: 5px;">GST Breakdown:</div>
+              <div class="totals-row">
+                <div>CGST @ 9%:</div>
+                <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+              </div>
+              <div class="totals-row">
+                <div>SGST @ 9%:</div>
+                <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+              </div>
+              <div class="totals-row">
+                <div>Total Tax:</div>
+                <div>₹${formatCurrency(data.taxAmount).replace('₹ ', '')}</div>
+              </div>
+            </div>
+            
+            <div class="totals-row grand-total">
+              <div>Grand Total:</div>
+              <div>₹${formatCurrency(data.grandTotal).replace('₹ ', '')}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Amount in Words -->
+        <div class="amount-in-words">
+          <strong>Amount in Words:</strong> ${numberToWords(data.grandTotal)} Rupees Only
+        </div>
+
+        <!-- Bank Details -->
+        <div class="bank-details">
+          <div class="section-title">BANK DETAILS</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div><strong>Bank Name:</strong> ${data.billedFrom.bankName}</div>
+            <div><strong>Branch:</strong> ${data.billedFrom.bankBranch}</div>
+            <div><strong>Account Number:</strong> ${data.billedFrom.accountNumber}</div>
+            <div><strong>Account Type:</strong> ${data.billedFrom.accountType}</div>
+            <div><strong>IFSC Code:</strong> ${data.billedFrom.ifscCode}</div>
+          </div>
+        </div>
+
+        <!-- Terms & Conditions -->
+        <div class="terms">
+            <div class="section-title">TERMS & CONDITIONS</div>
+            ${
+                Array.isArray(data.termsAndConditions) ? 
+                `<ul>${data.termsAndConditions.map(term => `<li>${term}</li>`).join('')}</ul>` : 
+                `<div>${(data.termsAndConditions || '').replace(/\n/g, '<br>')}</div>`
+            }
+        </div>
+
+        <!-- Signature Section -->
+        <div class="signature">
+          <div>For ${data.billedFrom.companyName}</div>
+          <div class="signature-box">
+            ${data.billedFrom.stampImage ? 
+              `<img src="data:image/png;base64,${data.billedFrom.stampImage}" class="stamp-image">` : ''}
+            ${data.billedFrom.signatoryImage ? 
+              `<img src="data:image/png;base64,${data.billedFrom.signatoryImage}" class="signature-image">` : ''}
+            <div class="signature-line"></div>
+            <div style="font-weight: bold;">Authorized Signatory</div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+          This is a computer generated document and does not require a physical signature.
+        </div>
+
+        <!-- Thank You Page -->
+        <div class="page-break"></div>
+        <div class="thank-you">
+          <h2>Thank you for your business!</h2>
+          <p>We appreciate your trust in our services.</p>
+          ${data.billedFrom.companyLogo ? 
+            `<img src="data:image/png;base64,${data.billedFrom.companyLogo}" style="height: 60px; margin-top: 20px;">` : ''}
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+function numberToWords(num) {
+  const single = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+  const double = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const getTwoDigitWords = (n) => {
+    if (n < 10) return single[n];
+    if (n < 20) return double[n - 10];
+    return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + single[n % 10] : '');
+  };
+
+  const getThreeDigitWords = (n) => {
+    let words = '';
+    const hundred = Math.floor(n / 100);
+    const rest = n % 100;
+    if (hundred > 0) {
+      words += single[hundred] + ' Hundred';
+      if (rest > 0) words += ' and ';
+    }
+    if (rest > 0) {
+      words += getTwoDigitWords(rest);
+    }
+    return words;
+  };
+
+  if (typeof num !== 'number' || isNaN(num)) return 'Invalid number';
+
+  const rupees = Math.floor(num);
+  const paise = Math.round((num - rupees) * 100);
+
+  if (rupees === 0 && paise === 0) return 'Zero';
+
+  const denominations = [
+    { name: 'Crore',    value: 10000000 },
+    { name: 'Lakh',     value: 100000 },
+    { name: 'Thousand', value: 1000 },
+    { name: 'Hundred',  value: 100 }
+  ];
+
+  let result = '';
+  let remainder = rupees;
+
+  for (let { name, value } of denominations) {
+    if (remainder >= value) {
+      const count = Math.floor(remainder / value);
+      remainder = remainder % value;
+
+      if (value === 100) {
+        result += single[count] + ' ' + name;
+      } else {
+        result += getTwoDigitWords(count) + ' ' + name;
+      }
+
+      result += ' ';
+    }
+  }
+
+  if (remainder > 0) {
+    result += getTwoDigitWords(remainder) + ' ';
+  }
+
+  result = result.trim();
+
+  if (paise > 0) {
+    result += ` and ${getTwoDigitWords(paise)} Paise`;
+  }
+
+  return result;
+}
+
+module.exports = { generateQuotationPDF };
