@@ -5,7 +5,7 @@ const nodemailer = require('nodemailer');
 require('dotenv').config();
 const cron = require('node-cron');
 
-const verifyToken = require('../../middleware/VerifyToken');
+const verifyToken = require('../../middleware/verifyToken');
 
 // Project Schema with proper ID handling
 const projectSchema = new mongoose.Schema({
