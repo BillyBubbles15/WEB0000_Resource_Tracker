@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
 
-const verifyToken = require('../../middleware/VerifyToken');
+const verifyToken = require('../../middleware/verifyToken');
 
 // Company Schema and Model
 const companySchema = new mongoose.Schema({
