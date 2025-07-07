@@ -3,7 +3,7 @@ const router = express.Router();
 const mongoose = require('mongoose');
 require('dotenv').config();
 
-const verifyToken = require('../../middleware/VerifyToken');
+const verifyToken = require('../../middleware/verifyToken');
 
 // Schema for storing the current maximum ID
 const counterSchema = new mongoose.Schema({
