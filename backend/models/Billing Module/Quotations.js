@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
 
-const verifyToken = require('../../middleware/VerifyToken');
+const verifyToken = require('../../middleware/verifyToken');
 const { generateQuotationPDF } = require('../../utils/QuotationPDFGenerator');
 
 // Quotation Schema
