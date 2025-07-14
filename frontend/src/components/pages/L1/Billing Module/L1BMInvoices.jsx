@@ -609,6 +609,10 @@ const L1BMInvoices = () => {
         localStorage.removeItem('invoiceFromQuotation');
     };
 
+    const cancelEdit = () => {
+        resetForm();
+    };
+
     // Filter logic
     const filteredInvoices = (Array.isArray(invoices) ? invoices : []).filter(invoice => {
         // Date filter
@@ -744,12 +748,26 @@ const L1BMInvoices = () => {
             rate: item.rate.toString(),
             amount: item.amount
         })));
+        
+        // Set billing information for editing
         setBilledFrom(invoice.billedFrom);
         setBilledTo(invoice.billedTo);
         setShippedTo(invoice.shippedTo);
-        setSelectedBilledFrom(invoice.billedFrom);
-        setSelectedBilledTo(invoice.billedTo);
-        setSelectedShippedTo(invoice.shippedTo);
+        
+        // Find and set the selected companies/organizations for dropdowns
+        const billedFromCompany = companies.find(c => c.companyName === invoice.billedFrom.companyName);
+        setSelectedBilledFrom(billedFromCompany);
+        
+        const billedToOrg = sources.find(s => s.newSource === invoice.billedTo.organizationName);
+        setSelectedBilledTo(billedToOrg);
+        
+        if (invoice.shippedTo) {
+            const shippedToOrg = sources.find(s => s.newSource === invoice.shippedTo.organizationName);
+            setSelectedShippedTo(shippedToOrg);
+        } else {
+            setSelectedShippedTo(null);
+        }
+        
         setApplyTax(invoice.applyTax === 'yes');
         setEditInvoiceId(invoice._id);
     };
@@ -966,23 +984,6 @@ const L1BMInvoices = () => {
                             <div className="flex flex-col lg:flex-row gap-6">
                                 {/* Billed From */}
                                 <div className="flex-1">
-                                    {billedFrom ? (
-                                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 h-full">
-                                        <h3 className="text-sm font-medium text-gray-700 mb-2">Billed From</h3>
-                                        <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">{billedFrom.companyName}</p>
-                                            <p className="text-xs text-gray-600">{billedFrom.companyType}</p>
-                                            <p className="text-xs text-gray-600 mt-1">{billedFrom.companyAddress}</p>
-                                        </div>
-                                        <div className="text-xs text-gray-600">
-                                            <p><span className="font-medium">{billedFrom.registrationType || 'Not provided'}:</span> {billedFrom.registrationNumber || 'Not provided'}</p>
-                                            <p><span className="font-medium">Contact:</span> {billedFrom.contact || 'Not provided'}</p>
-                                            <p><span className="font-medium">Email:</span> {billedFrom.email || 'Not provided'}</p>
-                                        </div>
-                                        </div>
-                                    </div>
-                                    ) : (
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Billed From Company *</label>
                                         <select className="w-full px-4 py-2 border border-gray-300 outline-none rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
@@ -1001,24 +1002,10 @@ const L1BMInvoices = () => {
                                         <option value="add_company" className="text-blue-600 font-medium">+ Change Company Details</option>
                                         </select>
                                     </div>
-                                    )}
                                 </div>
 
                                 {/* Billed To */}
                                 <div className="flex-1">
-                                    {billedTo ? (
-                                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 h-full">
-                                        <h3 className="text-sm font-medium text-gray-700 mb-2">Billed To</h3>
-                                        <p className="text-sm font-medium text-gray-900">{billedTo.organizationName}</p>
-                                        <p className="text-xs text-gray-600 mt-1">{billedTo.address}</p>
-                                        <p className="text-xs text-gray-600 mt-1">
-                                        <span className="font-medium">{billedTo.documentType || 'Not provided'}:</span> {billedTo.gstin || 'Not provided'}
-                                        </p>
-                                        <p className="text-xs text-gray-600">
-                                        <span className="font-medium">State:</span> {billedTo.state} ({billedTo.stateCode})
-                                        </p>
-                                    </div>
-                                    ) : (
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Billed To *</label>
                                         <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all mb-3"
@@ -1037,24 +1024,10 @@ const L1BMInvoices = () => {
                                         <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
                                         </select>
                                     </div>
-                                    )}
                                 </div>
 
                                 {/* Shipped To */}
                                 <div className="flex-1">
-                                    {shippedTo ? (
-                                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 h-full">
-                                        <h3 className="text-sm font-medium text-gray-700 mb-2">Shipped To</h3>
-                                        <p className="text-sm font-medium text-gray-900">{shippedTo.organizationName}</p>
-                                        <p className="text-xs text-gray-600 mt-1">{shippedTo.address}</p>
-                                        <p className="text-xs text-gray-600 mt-1">
-                                        <span className="font-medium">{shippedTo.documentType || 'Not provided'}:</span> {shippedTo.gstin || 'Not provided'}
-                                        </p>
-                                        <p className="text-xs text-gray-600">
-                                        <span className="font-medium">State:</span> {shippedTo.state} ({shippedTo.stateCode})
-                                        </p>
-                                    </div>
-                                    ) : (
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Shipped To</label>
                                         <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all mb-3"onChange={handleShippedToChange}value={selectedShippedTo?.newSource || ''}>
@@ -1071,9 +1044,59 @@ const L1BMInvoices = () => {
                                         <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
                                         </select>
                                     </div>
-                                    )}
                                 </div>
                             </div>
+                            
+                            {/* Show details of selected dropdowns */}
+                            {(selectedBilledFrom || selectedBilledTo || selectedShippedTo) && (
+                                <div className="grid grid-cols-3 gap-6 mt-6">
+                                    {/* Billed From Details */}
+                                    {selectedBilledFrom && (
+                                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                            <h3 className="font-semibold text-blue-800 mb-2">Billed From Details</h3>
+                                            <p><strong>Name:</strong> {selectedBilledFrom.companyName}</p>
+                                            <p><strong>Type:</strong> {selectedBilledFrom.companyType}</p>
+                                            <p><strong>Address:</strong> {selectedBilledFrom.companyAddress}</p>
+                                            <p><strong>Email:</strong> {selectedBilledFrom.email}</p>
+                                            <p><strong>Contact:</strong> {selectedBilledFrom.contact}</p>
+                                            <p><strong>Registration Type:</strong> {selectedBilledFrom.registrationType}</p>
+                                            <p><strong>Registration Number:</strong> {selectedBilledFrom.registrationNumber}</p>
+                                            <p><strong>MSME/Udyam Reg No:</strong> {selectedBilledFrom.msmeUdyamRegNo}</p>
+                                            <p><strong>Bank Name:</strong> {selectedBilledFrom.bankName}</p>
+                                            <p><strong>Bank Branch:</strong> {selectedBilledFrom.bankBranch}</p>
+                                            <p><strong>Account Number:</strong> {selectedBilledFrom.accountNumber}</p>
+                                            <p><strong>Account Type:</strong> {selectedBilledFrom.accountType}</p>
+                                            <p><strong>IFSC Code:</strong> {selectedBilledFrom.ifscCode}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Billed To Details */}
+                                    {selectedBilledTo && (
+                                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                                            <h3 className="font-semibold text-green-800 mb-2">Billed To Details</h3>
+                                            <p><strong>Name:</strong> {selectedBilledTo.newSource}</p>
+                                            <p><strong>Address:</strong> {selectedBilledTo.vendorAddress}</p>
+                                            <p><strong>State:</strong> {selectedBilledTo.vendorState}</p>
+                                            <p><strong>State Code:</strong> {selectedBilledTo.vendorStateCode}</p>
+                                            <p><strong>GSTIN:</strong> {selectedBilledTo.panGstNumber}</p>
+                                            <p><strong>Document Type:</strong> {selectedBilledTo.documentType}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Shipped To Details */}
+                                    {selectedShippedTo && (
+                                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                            <h3 className="font-semibold text-yellow-800 mb-2">Shipped To Details</h3>
+                                            <p><strong>Name:</strong> {selectedShippedTo.newSource}</p>
+                                            <p><strong>Address:</strong> {selectedShippedTo.vendorAddress}</p>
+                                            <p><strong>State:</strong> {selectedShippedTo.vendorState}</p>
+                                            <p><strong>State Code:</strong> {selectedShippedTo.vendorStateCode}</p>
+                                            <p><strong>GSTIN:</strong> {selectedShippedTo.panGstNumber}</p>
+                                            <p><strong>Document Type:</strong> {selectedShippedTo.documentType}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                         
                         {/* Section 3: Items */}
@@ -1193,7 +1216,7 @@ const L1BMInvoices = () => {
                                 
                             {/* Form Actions */}
                             <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-                                <button onClick={resetForm}className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-pink-600 hover:bg-pink-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500">Reset</button>
+                                <button onClick={editMode ? cancelEdit : resetForm} className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-pink-600 hover:bg-pink-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500">{editMode ? 'Cancel Edit' : 'Reset'}</button>
                                 <button onClick={submitInvoice}className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">{editMode ? 'Update Invoice' : 'Create Invoice'}</button>
                             </div>
                         </div>

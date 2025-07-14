@@ -160,10 +160,36 @@ const L1MCClientelle = () => {
         source.vendorState.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+    // Natural sort function for alphanumeric client codes
+    function naturalSort(a, b) {
+        const aCode = (a.clientCode || '').toString();
+        const bCode = (b.clientCode || '').toString();
+        const ax = [];
+        const bx = [];
+
+        aCode.replace(/(\d+)|(\D+)/g, function(_, $1, $2) {
+            ax.push([$1 || Infinity, $2 || ""]);
+        });
+        bCode.replace(/(\d+)|(\D+)/g, function(_, $1, $2) {
+            bx.push([$1 || Infinity, $2 || ""]);
+        });
+
+        while (ax.length && bx.length) {
+            const an = ax.shift();
+            const bn = bx.shift();
+            const nn = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
+            if (nn) return nn;
+        }
+        return ax.length - bx.length;
+    }
+
+    // Sort filteredSources by clientCode (natural order)
+    const sortedSources = [...filteredSources].sort(naturalSort);
+
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentItems = filteredSources.slice(indexOfFirstItem, indexOfLastItem);
-    const totalPages = Math.ceil(filteredSources.length / itemsPerPage);
+    const currentItems = sortedSources.slice(indexOfFirstItem, indexOfLastItem);
+    const totalPages = Math.ceil(sortedSources.length / itemsPerPage);
 
     const goToNextPage = () => setCurrentPage(prev => Math.min(prev + 1, totalPages));
     const goToPrevPage = () => setCurrentPage(prev => Math.max(prev - 1, 1));
@@ -177,11 +203,11 @@ const L1MCClientelle = () => {
 
             <div className='ml-[20%] flex w-[77%] relative top-8'>
                 <div className='mr-4 p-4 h-fit w-2/5 bg-white rounded-lg border border-gray-200 overflow-hidden shadow-lg'>
-                    <h1 className='text-2xl mb-1 font-semibold'>{editingSourceId ? 'Edit Authorised Vendors' : 'Add New Vendors'}</h1>
+                    <h1 className='text-2xl mb-1 font-semibold'>{editingSourceId ? 'Edit Client Details' : 'Add New Clients'}</h1>
                     <hr /><hr /><br />
                     <div className='mx-4 space-y-4'>
                         <div>
-                            <label className='block' htmlFor="Name">Organisation Name:</label>
+                            <label className='block' htmlFor="Name">Client Name:</label>
                             <input onKeyDown={handleKeyPress} className='border w-full border-gray-400 rounded-md p-2 overflow-hidden shadow-md outline-none' type="text" placeholder='Enter Name' value={newSource} onChange={(e) => setNewSource(e.target.value)}/>
                         </div>
                         <div>
@@ -201,11 +227,11 @@ const L1MCClientelle = () => {
                             <input className='border w-full border-gray-400 rounded-md p-2 overflow-hidden shadow-md outline-none' type="text" placeholder={`Enter ${documentType}`} value={panGstNumber} onChange={(e) => setPanGstNumber(e.target.value)}/>
                         </div>
                         <div>
-                            <label className='block' htmlFor="address">Vendor Address:</label>
+                            <label className='block' htmlFor="address">Client Address:</label>
                             <textarea className='border w-full border-gray-400 rounded-md p-2 overflow-hidden shadow-md outline-none' placeholder='Enter Vendor Address' value={vendorAddress} onChange={(e) => setVendorAddress(e.target.value)} rows="3"/>
                         </div>
                         <div>
-                            <label className='block' htmlFor="state">Vendor State:</label>
+                            <label className='block' htmlFor="state">Client State:</label>
                             <input className='border w-full border-gray-400 rounded-md p-2 overflow-hidden shadow-md outline-none' type="text" placeholder='Enter State' value={vendorState} onChange={(e) => setVendorState(e.target.value)}/>
                         </div>
                         <div>
@@ -222,15 +248,10 @@ const L1MCClientelle = () => {
 
                 <div className='ml-4 w-3/5 h-fit p-4 bg-white border border-gray-200 overflow-hidden shadow-lg rounded-lg'>
                     <div className='flex justify-between items-center mb-2'>
-                        <h1 className='text-2xl font-semibold mt-[2.5%]'>Added Vendors</h1>
+                        <h1 className='text-2xl font-semibold mt-[2.5%]'>Added Clients</h1>
                         <div className='flex'>
                             <MdSearch size={40} />
-                            <input type='text' placeholder='Search' className='border w-full border-gray-300 rounded-md mb-2 p-2 overflow-hidden shadow-md outline-none' value={searchTerm}
-                                onChange={(e) => {
-                                    setSearchTerm(e.target.value);
-                                    setCurrentPage(1);
-                                }}
-                                />
+                            <input type='text' placeholder='Search' className='border w-full border-gray-300 rounded-md mb-2 p-2 overflow-hidden shadow-md outline-none' value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
                         </div>
                     </div>
 
@@ -240,9 +261,8 @@ const L1MCClientelle = () => {
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className='bg-black text-white'>
                                 <tr>
-                                    <th className="border px-3 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">#</th>
-                                    <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">Organisation</th>
                                     <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">Client Code</th>
+                                    <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">Organisation</th>
                                     <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">Registration</th>
                                     <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">Number</th>
                                     <th className="border px-6 py-2 text-center tracking-wider whitespace-nowrap text-sm font-medium uppercase">State</th>
@@ -254,9 +274,8 @@ const L1MCClientelle = () => {
                                 {currentItems.length > 0 ? (
                                     currentItems.map((Source, index) => (
                                         <tr className='border odd:bg-gray-200 hover:bg-blue-300' key={index}>
-                                            <td className="px-3 whitespace-nowrap text-center border border-gray-300 py-1">{Source.id}</td>
-                                            <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.newSource}</td>
                                             <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.clientCode}</td>
+                                            <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.newSource}</td>
                                             <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.documentType}</td>
                                             <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.panGstNumber}</td>
                                             <td className="px-6 whitespace-nowrap border border-gray-300 py-1">{Source.vendorState} ({Source.vendorStateCode})</td>

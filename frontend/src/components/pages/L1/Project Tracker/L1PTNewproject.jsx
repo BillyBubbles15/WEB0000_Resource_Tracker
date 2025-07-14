@@ -40,6 +40,7 @@ const L1PTNewproject = () => {
         TypeService: '',
         AssignedGroup: [],
         QuotedValue: '',
+        TotalExpenditure: '',
         ProjectName: '',
         ProjectDescription: '',
         LeadDate: '',
@@ -238,6 +239,7 @@ const L1PTNewproject = () => {
                 ProjectName: formData.ProjectName,
                 ProjectDescription: formData.ProjectDescription,
                 QuotedValue: formData.QuotedValue,
+                TotalExpenditure: formData.TotalExpenditure,
                 LeadDate: formData.LeadDate,
                 ClientPhone: formData.ClientPhone,
                 ClientContactName: formData.ClientContactName,
@@ -333,6 +335,7 @@ const L1PTNewproject = () => {
             TypeService: project.TypeService || '',
             AssignedGroup: assignedGroup,
             QuotedValue: project.QuotedValue?.toString() || '',
+            TotalExpenditure: project.TotalExpenditure?.toString() || '',
             ProjectName: project.ProjectName || '',
             ProjectDescription: project.ProjectDescription || '',
             LeadDate: formatDateForInput(project.LeadDate),
@@ -388,6 +391,7 @@ const L1PTNewproject = () => {
             TypeService: '',
             AssignedGroup: [],
             QuotedValue: '',
+            TotalExpenditure: '',
             ProjectName: '',
             ProjectDescription: '',
             LeadDate: '',
@@ -492,6 +496,15 @@ const L1PTNewproject = () => {
                                 }
                             })} required/>
                         </div>
+                        <div className='mx-3 w-full'>
+                            <label className='block mb-1'>Total Expenditure:</label>
+                            <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="TotalExpenditure" placeholder='Enter Total Expenditure' inputMode="numeric" value={formatNumberWithCommas(formData.TotalExpenditure)} onChange={(e) => handleChange({
+                                target: {
+                                    name: 'TotalExpenditure',
+                                    value: e.target.value.replace(/,/g, '').replace(/\D/g, '')
+                                }
+                            })} />
+                        </div>
                     </div>
 
                     <div className='flex justify-start w-full mb-4'>
@@ -594,6 +607,7 @@ const L1PTNewproject = () => {
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Incharge</th>
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Service Type</th>
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Value</th>
+                                        <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Expenditure</th>
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Vendor</th>
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Creation Date</th>
                                         <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Status</th>
@@ -612,6 +626,7 @@ const L1PTNewproject = () => {
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.ProjectIncharge?.name}</h1><h1 className='text-xs text-gray-500'>{project.ProjectIncharge?.phone || '-'}</h1></td>
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.TypeService || '-'}</td>
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.QuotedValue ? `₹${formatNumberWithCommas(project.QuotedValue)}` : '-'}</td>
+                                            <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.TotalExpenditure ? `₹${formatNumberWithCommas(project.TotalExpenditure)}` : '-'}</td>
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.Source || '-'}</h1><h1 className='text-xs text-gray-500'>{project.ClientContactName || '-'}</h1></td>
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-500'>{project.CreatedAt ? new Date(project.CreatedAt).toLocaleDateString('en-GB') : '-'}</td>
                                             <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm'><span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${project.Status === 'Completed' ? 'bg-green-100 text-green-800' : project.Status === 'In-Progress' ? 'bg-blue-100 text-blue-800' : project.Status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-800'}`}>{project.Status || '-'}{project.Probability && project.Status === 'Pending' && (<span className='ml-1'>({project.Probability})</span>)}</span></td>

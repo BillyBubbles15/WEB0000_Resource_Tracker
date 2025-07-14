@@ -281,48 +281,59 @@ const L1PTDashboard = () => {
         }));
     }, [filteredProjects]);
 
-    // Memoized line chart data for QuotedValue over time
+    // Memoized line chart data for QuotedValue and TotalExpenditure over time
     const quotedValueData = useMemo(() => {
-        // Group by month and sum quoted values
+        // Group by month and sum quoted values and total expenditure
         const monthlyData = {};
         let globalMax = -Infinity;
         let globalMin = Infinity;
         
         filteredProjects.forEach(project => {
-            if (!project.QuotedValue) return;
+            if (!project.LeadDate) return;
             
             const quotedValue = parseFloat(project.QuotedValue) || 0;
+            const totalExpenditure = parseFloat(project.TotalExpenditure) || 0;
             const date = new Date(project.LeadDate);
             const monthYear = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
             
             if (!monthlyData[monthYear]) {
                 monthlyData[monthYear] = {
                     month: monthYear,
-                    value: 0,
+                    quotedValue: 0,
+                    totalExpenditure: 0,
                     count: 0,
-                    max: -Infinity,
-                    min: Infinity
+                    maxQuoted: -Infinity,
+                    minQuoted: Infinity,
+                    maxExpenditure: -Infinity,
+                    minExpenditure: Infinity
                 };
             }
             
-            monthlyData[monthYear].value += quotedValue;
+            monthlyData[monthYear].quotedValue += quotedValue;
+            monthlyData[monthYear].totalExpenditure += totalExpenditure;
             monthlyData[monthYear].count += 1;
-            monthlyData[monthYear].max = Math.max(monthlyData[monthYear].max, quotedValue);
-            monthlyData[monthYear].min = Math.min(monthlyData[monthYear].min, quotedValue);
+            monthlyData[monthYear].maxQuoted = Math.max(monthlyData[monthYear].maxQuoted, quotedValue);
+            monthlyData[monthYear].minQuoted = Math.min(monthlyData[monthYear].minQuoted, quotedValue);
+            monthlyData[monthYear].maxExpenditure = Math.max(monthlyData[monthYear].maxExpenditure, totalExpenditure);
+            monthlyData[monthYear].minExpenditure = Math.min(monthlyData[monthYear].minExpenditure, totalExpenditure);
             
             // Update global max/min
-            globalMax = Math.max(globalMax, quotedValue);
-            globalMin = Math.min(globalMin, quotedValue);
+            globalMax = Math.max(globalMax, quotedValue, totalExpenditure);
+            globalMin = Math.min(globalMin, quotedValue, totalExpenditure);
         });
         
         // Convert to array and calculate average
         const result = Object.values(monthlyData)
             .map(item => ({
                 month: item.month,
-                totalValue: item.value,
-                averageValue: item.value / item.count,
-                maxValue: item.max,
-                minValue: item.min
+                totalQuotedValue: item.quotedValue,
+                totalExpenditureValue: item.totalExpenditure,
+                averageQuotedValue: item.quotedValue / item.count,
+                averageExpenditureValue: item.totalExpenditure / item.count,
+                maxQuotedValue: item.maxQuoted,
+                minQuotedValue: item.minQuoted,
+                maxExpenditureValue: item.maxExpenditure,
+                minExpenditureValue: item.minExpenditure
             }))
             .sort((a, b) => a.month.localeCompare(b.month));
         
@@ -444,6 +455,68 @@ const L1PTDashboard = () => {
                 </div>
 
                 <br /><br />
+                {/* First Row Summary Boxes */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+                    {/* Total Projects Count */}
+                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-indigo-500">
+                        <h3 className="text-sm font-medium text-gray-500">Total Projects</h3>
+                        <div className="mt-2 flex justify-between items-center">
+                            <div>
+                                <p className="text-2xl font-semibold text-gray-900">{filteredProjects.length}</p>
+                                <p className="text-sm text-gray-500">All Projects</p>
+                            </div>
+                            <div className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full text-xs font-medium">
+                                100%
+                            </div>
+                        </div>
+                    </div>
+
+
+                    {/* Total Quoted Value */}
+                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-blue-500">
+                        <h3 className="text-sm font-medium text-gray-500">Total Quoted Value</h3>
+                        <div className="mt-2 flex justify-between items-center">
+                            <div>
+                                <p className="text-2xl font-semibold text-gray-900">₹{filteredProjects.reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0).toLocaleString('en-IN')}</p>
+                                <p className="text-sm text-gray-500">{filteredProjects.filter(p => p.QuotedValue).length} Projects</p>
+                            </div>
+                            <div className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">
+                                {filteredProjects.length > 0 ? `${Math.round((filteredProjects.filter(p => p.QuotedValue).length / filteredProjects.length) * 100)}%` : '0%'}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Total Expenditure */}
+                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-red-500">
+                        <h3 className="text-sm font-medium text-gray-500">Total Expenditure</h3>
+                        <div className="mt-2 flex justify-between items-center">
+                            <div>
+                                <p className="text-2xl font-semibold text-gray-900">₹{filteredProjects.reduce((sum, project) => sum + (parseFloat(project.TotalExpenditure) || 0), 0).toLocaleString('en-IN')}</p>
+                                <p className="text-sm text-gray-500">{filteredProjects.filter(p => p.TotalExpenditure).length} Projects</p>
+                            </div>
+                            <div className="bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs font-medium">
+                                {filteredProjects.length > 0 ? `${Math.round((filteredProjects.filter(p => p.TotalExpenditure).length / filteredProjects.length) * 100)}%` : '0%'}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Final Payout */}
+                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-emerald-500">
+                        <h3 className="text-sm font-medium text-gray-500">Final Payout</h3>
+                        <div className="mt-2 flex justify-between items-center">
+                            <div>
+                                <p className="text-2xl font-semibold text-gray-900">₹{(filteredProjects.reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0) - filteredProjects.reduce((sum, project) => sum + (parseFloat(project.TotalExpenditure) || 0), 0)).toLocaleString('en-IN')}</p>
+                                <p className="text-sm text-gray-500">Net Profit/Loss</p>
+                            </div>
+                            <div className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full text-xs font-medium">
+                                {filteredProjects.reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0) > filteredProjects.reduce((sum, project) => sum + (parseFloat(project.TotalExpenditure) || 0), 0) ? 'Profit' : 'Loss'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <br /><br />
                 {/* Charts */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <div className="bg-white rounded-lg shadow p-2">
@@ -502,38 +575,8 @@ const L1PTDashboard = () => {
                 </div>
 
                 <br /><br />
-                {/* Summary Boxes */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                    {/* Total Quoted Value */}
-                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-blue-500">
-                        <h3 className="text-sm font-medium text-gray-500">Total Quoted Value</h3>
-                        <div className="mt-2 flex justify-between items-center">
-                            <div>
-                                <p className="text-2xl font-semibold text-gray-900">₹{filteredProjects.reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0).toLocaleString('en-IN')}</p>
-                                <p className="text-sm text-gray-500">{filteredProjects.filter(p => p.QuotedValue).length} Projects</p>
-                            </div>
-                            <div className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">
-                                {filteredProjects.length > 0 ? `${Math.round((filteredProjects.filter(p => p.QuotedValue).length / filteredProjects.length) * 100)}%` : '0%'}
-                            </div>
-                        </div>
-                    </div>
-
-
-                    {/* Recurring Projects */}
-                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-purple-500">
-                        <h3 className="text-sm font-medium text-gray-500">Recurring Projects</h3>
-                        <div className="mt-2 flex justify-between items-center">
-                            <div>
-                                <p className="text-2xl font-semibold text-gray-900">
-                                    ₹{filteredProjects.filter(p => p.Status === 'Recurring').reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0).toLocaleString('en-IN')}
-                                </p>
-                                <p className="text-sm text-gray-500">{filteredProjects.filter(p => p.Status === 'Recurring' && p.QuotedValue).length} Projects</p>
-                            </div>
-                            <div className="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-medium">
-                                {filteredProjects.length > 0 ? `${Math.round((filteredProjects.filter(p => p.Status === 'Recurring' && p.QuotedValue).length / filteredProjects.length) * 100)}%` : '0%'}
-                            </div>
-                        </div>
-                    </div>
+                {/* Second Row Summary Boxes */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 
                     {/* Completed Projects */}
                     <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-green-500">
@@ -582,12 +625,28 @@ const L1PTDashboard = () => {
                             </div>
                         </div>
                     </div>
+
+                    {/* Recurring Projects */}
+                    <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-purple-500">
+                        <h3 className="text-sm font-medium text-gray-500">Recurring Projects</h3>
+                        <div className="mt-2 flex justify-between items-center">
+                            <div>
+                                <p className="text-2xl font-semibold text-gray-900">
+                                    ₹{filteredProjects.filter(p => p.Status === 'Recurring').reduce((sum, project) => sum + (parseFloat(project.QuotedValue) || 0), 0).toLocaleString('en-IN')}
+                                </p>
+                                <p className="text-sm text-gray-500">{filteredProjects.filter(p => p.Status === 'Recurring' && p.QuotedValue).length} Projects</p>
+                            </div>
+                            <div className="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-medium">
+                                {filteredProjects.length > 0 ? `${Math.round((filteredProjects.filter(p => p.Status === 'Recurring' && p.QuotedValue).length / filteredProjects.length) * 100)}%` : '0%'}
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <br /><br />
-                {/* Quoted Value Chart */}
+                {/* Quoted Value and Total Expenditure Chart */}
                 <div className="bg-white rounded-lg shadow p-2">
-                    <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Quoted Amount Distribution</h2><hr className='mb-4'/>
+                    <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Quoted Amount & Total Expenditure Distribution</h2><hr className='mb-4'/>
                     {quotedValueData.data.length > 0 ? (
                         <div>
                             <ResponsiveContainer width="100%" height={320}>
@@ -597,10 +656,8 @@ const L1PTDashboard = () => {
                                     <YAxis label={{ value: 'Value', angle: -90, position: 'insideBottomLeft', offset: -10 }} domain={['auto', 'auto']} />
                                     <Tooltip formatter={(value, name) => {const formattedValue = `${name}: ₹${value.toLocaleString()}`;return [formattedValue];}} labelFormatter={(label) => `Month: ${label}`}/>
                                     <Legend layout="horizontal" verticalAlign="bottom" align="center"wrapperStyle={{ paddingBottom: 10 }}/>
-                                    <Line type="monotone" dataKey="totalValue" name="Total Value" stroke="#8884d8" activeDot={{ r: 8 }} strokeWidth={2}/>
-                                    <Line type="monotone" dataKey="averageValue" name="Average Value" stroke="#3498db" strokeWidth={0.2}/>
-                                    <Line type="monotone" dataKey="maxValue" name="Max Value" stroke="crimson" activeDot={{ r: 3 }} strokeWidth={0.2}/>
-                                    <Line type="monotone" dataKey="minValue" name="Min Value" stroke="#2ecc71" activeDot={{ r: 3 }} strokeWidth={0.2}/>
+                                    <Line type="monotone" dataKey="totalQuotedValue" name="Total Quoted Value" stroke="#8884d8" activeDot={{ r: 8 }} strokeWidth={2}/>
+                                    <Line type="monotone" dataKey="totalExpenditureValue" name="Total Expenditure" stroke="#ff6b6b" activeDot={{ r: 8 }} strokeWidth={2}/>
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>
@@ -636,7 +693,7 @@ const L1PTDashboard = () => {
                         {projectsPerMonthData.length > 0 ? (
                             <div>
                                 <ResponsiveContainer width="100%" height={300}>
-                                    <LineChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 50 }} >
+                                    <LineChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 10 }} >
                                         <CartesianGrid strokeDasharray="3 3" />
                                         <XAxis dataKey="month" label={{ value: 'Month', position: 'insideBottomRight', offset: -10 }} />
                                         <YAxis label={{ value: 'Number of Projects', angle: -90, position: 'insideLeft' }} />
@@ -656,7 +713,7 @@ const L1PTDashboard = () => {
                 <div className="grid grid-cols-3 gap-4">
                     {/* Line Chart - 2/3 */}
                     <div className="bg-white rounded-lg shadow p-2 col-span-2">
-                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Project Frequency Distribution</h2><hr className='mb-4'/>
+                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Project Status Distribution</h2><hr className='mb-4'/>
                         {projectsPerMonthData.length > 0 ? (
                             <div>
                                 <ResponsiveContainer width="100%" height={300}>

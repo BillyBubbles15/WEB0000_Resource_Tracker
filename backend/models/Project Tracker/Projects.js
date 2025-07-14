@@ -31,6 +31,7 @@ const projectSchema = new mongoose.Schema({
         phone: { type: String }
     }],
     QuotedValue: { type: Number, required: true },
+    TotalExpenditure: { type: Number, default: 0 },
     ProjectName: { type: String, required: true, index: true },
     LeadDate: { type: Date, required: true },
     ClientPhone: { type: String, required: true },
@@ -125,6 +126,10 @@ async function sendProjectNotification(project, action = 'created') {
                                 <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.QuotedValue.toLocaleString()}</td>
                             </tr>
                             <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Total Expenditure:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.TotalExpenditure ? project.TotalExpenditure.toLocaleString() : '0'}</td>
+                            </tr>
+                            <tr>
                                 <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Probability:</strong></td>
                                 <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.Probability || 'Not specified'}</td>
                             </tr>
@@ -199,7 +204,7 @@ async function sendProjectNotification(project, action = 'created') {
 
 router.post('/project', verifyToken, async (req, res) => {
     try {
-        const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, ProjectName, 
+        const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, TotalExpenditure, ProjectName, 
                 LeadDate, ClientPhone, ProjectDescription, ClientContactName, ClientEmail, Status, 
                 Source, FollowupDate, Probability } = req.body;
 
@@ -224,6 +229,7 @@ router.post('/project', verifyToken, async (req, res) => {
                 phone: member.phone
             })),
             QuotedValue: parseFloat(QuotedValue.toString().replace(/,/g, '')),
+            TotalExpenditure: TotalExpenditure ? parseFloat(TotalExpenditure.toString().replace(/,/g, '')) : 0,
             ProjectName,
             LeadDate: new Date(LeadDate),
             ClientPhone,
@@ -320,7 +326,7 @@ router.get('/project/:id', verifyToken, async (req, res) => {
 // Update a project
 router.put('/project/:id', verifyToken, async (req, res) => {
     try {
-        const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, ProjectName, 
+        const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, TotalExpenditure, ProjectName, 
                LeadDate, ClientPhone, ProjectDescription, ClientContactName, ClientEmail, 
                Status, Source, FollowupDate, Probability } = req.body;
 
@@ -348,6 +354,7 @@ router.put('/project/:id', verifyToken, async (req, res) => {
                 phone: member.phone
             })),
             QuotedValue: parseFloat(QuotedValue.toString().replace(/,/g, '')),
+            TotalExpenditure: TotalExpenditure ? parseFloat(TotalExpenditure.toString().replace(/,/g, '')) : 0,
             ProjectName,
             LeadDate: new Date(LeadDate),
             ClientPhone,

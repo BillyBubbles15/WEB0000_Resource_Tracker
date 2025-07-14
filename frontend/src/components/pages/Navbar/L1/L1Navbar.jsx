@@ -5,7 +5,7 @@ import axios from 'axios';
 
 import { IoIosArrowDown, IoIosArrowUp, IoIosMail, IoMdPrint } from "react-icons/io";
 import { MdLogout, MdDashboard, MdEdit } from "react-icons/md";
-import { FaQuoteLeft, FaFileInvoiceDollar, FaHammer, FaProjectDiagram, FaUsers, FaUserCircle, FaEdit } from "react-icons/fa";
+import { FaQuoteLeft, FaFileInvoiceDollar, FaHammer, FaProjectDiagram, FaUsers, FaUserCircle, FaEdit, FaBook } from "react-icons/fa";
 import { FaUserSecret, FaBuildingUser } from "react-icons/fa6";
 
 import logo from '../../../assets/webinn1.png';
@@ -190,6 +190,10 @@ const L1Navbar = ({ activePage }) => {
         e.preventDefault();
         navigate('/L1_mc_clientelle');
     };
+    const NavMCVendors = (e) => {
+        e.preventDefault();
+        navigate('/L1_mc_vendors');
+    };
 
     // Project Tracker
     const NavProjectDashboard = (e) => {
@@ -199,6 +203,10 @@ const L1Navbar = ({ activePage }) => {
     const NavProjectEntries = (e) => {
         e.preventDefault();
         navigate('/L1_pt_projects');
+    };
+    const NavProjectLogbook = (e) => {
+        e.preventDefault();
+        navigate('/L1_pt_logbook');
     };
 
     // Billing Module
@@ -318,6 +326,7 @@ const L1Navbar = ({ activePage }) => {
                                 <div className='py-1 space-y-1'>
                                     <h1 onClick={NavProjectDashboard} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Dashboard')}`}><MdDashboard size={14} className="min-w-[20px]" /><span className='ml-2'>Project Dashboard</span></h1>
                                     <h1 onClick={NavProjectEntries} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Projects')}`}><FaEdit size={14} className="min-w-[20px]" /><span className='ml-2'>Add New Project</span></h1>
+                                    <h1 onClick={NavProjectLogbook} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Logbook')}`}><FaBook size={14} className="min-w-[20px]" /><span className='ml-2'>Personal Logbook</span></h1>
                                 </div>
                             )}
                         </div>
@@ -358,9 +367,10 @@ const L1Navbar = ({ activePage }) => {
                         <div className='ml-6 overflow-hidden' style={getDropdownStyle(MasterControls)}>
                             {MasterControls && (
                                 <div className='py-1 space-y-1'>
-                                    <h1 onClick={NavMCEmployees} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_MC_Employees')}`}><FaUsers size={14} className="min-w-[20px]" /><span className='ml-2'>Company Enployees</span></h1>
+                                    <h1 onClick={NavMCEmployees} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_MC_Employees')}`}><FaUsers size={14} className="min-w-[20px]" /><span className='ml-2'>Stakeholders</span></h1>
                                     <h1 onClick={NavMCOrganisation} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_MC_Organisation')}`}><FaBuildingUser size={14} className="min-w-[20px]" /><span className='ml-2'>Company Details</span></h1>
                                     <h1 onClick={NavMCClientelle} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_MC_Clientelle')}`}><FaUserSecret size={14} className="min-w-[20px]" /><span className='ml-2'>Clientelle Details</span></h1>
+                                    <h1 onClick={NavMCVendors} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_MC_Vendors')}`}><FaUserSecret size={14} className="min-w-[20px]" /><span className='ml-2'>Vendor Details</span></h1>
                                 </div>
                             )}
                         </div>

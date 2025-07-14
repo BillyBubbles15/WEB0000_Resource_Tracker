@@ -234,12 +234,12 @@ const L1MCEmployees = () => {
         <L1Layout activePage="L1_MC_Employees">
 
             <div className='p-6 ml-[20%] w-[77%] relative top-8 bg-gradient-to-r from-blue-600 to-blue-800 text-white rounded-lg shadow-md mb-6'>
-              <h1 className='text-3xl font-bold'>Company Employees</h1>
-              <p className='mt-2 opacity-90'>View, add & edit employee details based on organisational structure</p>
+              <h1 className='text-3xl font-bold'>Company Stakeholders</h1>
+              <p className='mt-2 opacity-90'>View, add & edit stakeholder details based on organisational structure</p>
             </div>
 
             <form className='ml-[20%] p-4 bg-white border border-gray-200 relative rounded-md overflow-hidden shadow-lg w-[77%] justify-center top-8'>
-                <h1 className='text-2xl mb-1 font-semibold'>{editingEmployee ? 'Edit Employee Details' : 'Add Employees'}</h1>
+                <h1 className='text-2xl mb-1 font-semibold'>{editingEmployee ? 'Edit User Details' : 'Add User'}</h1>
                 <hr /><hr /><br />
                 
                 <div className='flex justify-start w-full'>
@@ -291,7 +291,7 @@ const L1MCEmployees = () => {
             <br /><br /><br />
             <div className='ml-[20%] p-4 bg-white rounded-md border border-gray-200 relative overflow-hidden shadow-lg w-[77%] justify-center'>
                 <div className='flex'>
-                    <h1 className='text-2xl w-4/5 mt-[1.25%] font-semibold'>Employee List</h1>
+                    <h1 className='text-2xl w-4/5 mt-[1.25%] font-semibold'>User List</h1>
                     <div className='flex w-1/4'> 
                         <MdSearch size={40}/>
                         <input type="text" value={searchQuery} onChange={handleSearchInputChange} className='border w-full border-gray-300 rounded-md mb-2 p-2 overflow-hidden shadow-md outline-none' placeholder='Search' />

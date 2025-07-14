@@ -5,6 +5,7 @@ const cors = require('cors');
 
 //------------Project Tracker----------------
 const Projects = require('./models/Project Tracker/Projects');
+const { logbookRouter } = require('./models/Project Tracker/Logbook');
 
 //------------Project Tracker----------------
 const Quotations = require('./models/Billing Module/Quotations');
@@ -15,6 +16,7 @@ const Invoices = require('./models/Billing Module/Invoices');
 const Employees = require('./models/Master Controls/Employees');
 const Clientelle = require('./models/Master Controls/Clientelle');
 const Organisation = require('./models/Master Controls/Organisation');
+const Vendors = require('./models/Master Controls/Vendors');
 
 require('dotenv').config();
 
@@ -37,6 +39,7 @@ mongoose.connect(process.env.MONGO_URI)
 
 //------------Master Controls--------------
 app.use('/api', Projects);
+app.use('/api', logbookRouter);
 
 //------------Master Controls--------------
 app.use('/api', Quotations);
@@ -46,6 +49,7 @@ app.use('/api', Invoices);
 app.use('/api', Employees);
 app.use('/api', Organisation);
 app.use('/api', Clientelle);
+app.use('/api', Vendors);
 
 
 app.listen(PORT, () => {

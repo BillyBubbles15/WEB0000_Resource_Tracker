@@ -13,6 +13,7 @@ import Setpw from './components/pages/Setpw';
 // --------------------- L1 Project Tracker ---------------------
 import L1PTDashboard from './components/pages/L1/Project Tracker/L1PTDashboard'
 import L1PTNewproject from './components/pages/L1/Project Tracker/L1PTNewproject';
+import L1PTLogbook from './components/pages/L1/Project Tracker/L1PTLogbook';
 
 // --------------------- L1 Project Tracker ---------------------
 import L1BMDashboard from './components/pages/L1/Billing Module/L1BMDashboard';
@@ -23,6 +24,7 @@ import L1BMInvoices from './components/pages/L1/Billing Module/L1BMInvoices';
 import L1MCEmployees from './components/pages/L1/Master Controls/L1MCEmployees';
 import L1MCOrganisation from './components/pages/L1/Master Controls/L1MCOrganisation';
 import L1MCClientelle from './components/pages/L1/Master Controls/L1MCClientelle';
+import L1MCVendors from './components/pages/L1/Master Controls/L1MCVendors';
 
 const root = createRoot(document.getElementById('root'));
 
@@ -43,6 +45,7 @@ root.render(
           {/* ---------------------- L1 Project Dashboard ----------------------- */}
           <Route path="/L1_PT_Dashboard" element={<L1PTDashboard />} />
           <Route path="/L1_PT_Projects" element={<L1PTNewproject />} />
+          <Route path="/L1_pt_logbook" element={<L1PTLogbook />} />
 
           {/* ---------------------- L1 Project Dashboard ----------------------- */}
           <Route path="/L1_BM_Dashboard" element={<L1BMDashboard />} />
@@ -53,6 +56,7 @@ root.render(
           <Route path="/L1_MC_Employees" element={<L1MCEmployees />} />
           <Route path="/L1_MC_Organisation" element={<L1MCOrganisation />} />
           <Route path="/L1_MC_Clientelle" element={<L1MCClientelle />} />
+          <Route path="/L1_mc_vendors" element={<L1MCVendors />} />
 
         </Routes>
       </Router>
