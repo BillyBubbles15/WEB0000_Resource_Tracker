@@ -99,7 +99,7 @@ const Setpw = () => {
 
         <div className='w-1/2 flex flex-col'>
             <div className="w-full">
-                <h1 className='bg-blue-600 text-center text-white py-2 m-2 rounded-md shadow-md shadow-gray-400 text-2xl font-semibold'>Reset Password</h1>
+                <h1 className='bg-blue-600 text-center text-white py-2 m-2 rounded-md shadow-md shadow-gray-400 text-2xl font-semibold'>Set Password</h1>
             </div>
                         
             <div className='flex flex-1 items-center justify-center'>
