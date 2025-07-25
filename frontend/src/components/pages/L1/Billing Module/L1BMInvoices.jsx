@@ -105,13 +105,45 @@ const L1BMInvoices = () => {
             }
         };
 
-        // Only fetch if we don't have data from localStorage
-        const savedQuotation = localStorage.getItem('invoiceFromQuotation');
-        if (!savedQuotation) {
-            fetchSources();
-            fetchCompanies();
-        }
+        // Always fetch if we don't have data from localStorage
+        fetchSources();
+        fetchCompanies();
     }, [apiBaseUrl, Token, enqueueSnackbar]);
+
+    // After companies and sources are loaded, set selected billing info from localStorage quotation
+    useEffect(() => {
+      const savedQuotation = localStorage.getItem('invoiceFromQuotation');
+      if (savedQuotation && companies.length > 0 && sources.length > 0) {
+        const quotation = JSON.parse(savedQuotation);
+
+        // Set selected billed from company
+        if (quotation.billedFrom) {
+          const billedFromCompany = companies.find(
+            c => c.companyName === quotation.billedFrom.companyName
+          );
+          setSelectedBilledFrom(billedFromCompany || null);
+          setBilledFrom(billedFromCompany || null);
+        }
+
+        // Set selected billed to organization
+        if (quotation.billedTo) {
+          const billedToOrg = sources.find(
+            s => s.newSource === quotation.billedTo.organizationName
+          );
+          setSelectedBilledTo(billedToOrg || null);
+          setBilledTo(quotation.billedTo);
+        }
+
+        // Set selected shipped to organization
+        if (quotation.shippedTo) {
+          const shippedToOrg = sources.find(
+            s => s.newSource === quotation.shippedTo.organizationName
+          );
+          setSelectedShippedTo(shippedToOrg || null);
+          setShippedTo(quotation.shippedTo);
+        }
+      }
+    }, [companies, sources]);
 
     const handleBilledFromChange = (e) => {
         if (e.target.value === 'add_company') {
