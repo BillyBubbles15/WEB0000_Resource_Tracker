@@ -6,6 +6,7 @@ const cors = require('cors');
 //------------Project Tracker----------------
 const Projects = require('./models/Project Tracker/Projects');
 const { logbookRouter } = require('./models/Project Tracker/Logbook');
+const activeProjectsRouter = require('./models/Project Tracker/ActiveProjects');
 
 //------------Project Tracker----------------
 const Quotations = require('./models/Billing Module/Quotations');
@@ -40,6 +41,7 @@ mongoose.connect(process.env.MONGO_URI)
 //------------Master Controls--------------
 app.use('/api', Projects);
 app.use('/api', logbookRouter);
+app.use('/api', activeProjectsRouter);
 
 //------------Master Controls--------------
 app.use('/api', Quotations);

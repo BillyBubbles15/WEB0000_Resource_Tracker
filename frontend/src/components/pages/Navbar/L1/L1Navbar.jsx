@@ -208,6 +208,10 @@ const L1Navbar = ({ activePage }) => {
         e.preventDefault();
         navigate('/L1_pt_logbook');
     };
+    const NavActiveProjects = (e) => {
+        e.preventDefault();
+        navigate('/L1_pt_active_projects');
+    };
 
     // Billing Module
     const NavBillingDashboard = (e) => {
@@ -326,6 +330,7 @@ const L1Navbar = ({ activePage }) => {
                                 <div className='py-1 space-y-1'>
                                     <h1 onClick={NavProjectDashboard} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Dashboard')}`}><MdDashboard size={14} className="min-w-[20px]" /><span className='ml-2'>Project Dashboard</span></h1>
                                     <h1 onClick={NavProjectEntries} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Projects')}`}><FaEdit size={14} className="min-w-[20px]" /><span className='ml-2'>Add New Project</span></h1>
+                                    <h1 onClick={NavActiveProjects} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Active_Projects')}`}><FaProjectDiagram size={14} className="min-w-[20px]" /><span className='ml-2'>Active Projects</span></h1>
                                     <h1 onClick={NavProjectLogbook} className={`p-2 text-xs rounded-md cursor-pointer flex items-center ${isActive('L1_PT_Logbook')}`}><FaBook size={14} className="min-w-[20px]" /><span className='ml-2'>Personal Logbook</span></h1>
                                 </div>
                             )}

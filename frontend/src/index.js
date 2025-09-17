@@ -13,6 +13,7 @@ import Setpw from './components/pages/Setpw';
 // --------------------- L1 Project Tracker ---------------------
 import L1PTDashboard from './components/pages/L1/Project Tracker/L1PTDashboard'
 import L1PTNewproject from './components/pages/L1/Project Tracker/L1PTNewproject';
+import L1PTActiveProjects from './components/pages/L1/Project Tracker/L1PTActiveProjects';
 import L1PTLogbook from './components/pages/L1/Project Tracker/L1PTLogbook';
 
 // --------------------- L1 Project Tracker ---------------------
@@ -45,6 +46,7 @@ root.render(
           {/* ---------------------- L1 Project Dashboard ----------------------- */}
           <Route path="/L1_PT_Dashboard" element={<L1PTDashboard />} />
           <Route path="/L1_PT_Projects" element={<L1PTNewproject />} />
+          <Route path="/L1_pt_active_projects" element={<L1PTActiveProjects />} />
           <Route path="/L1_pt_logbook" element={<L1PTLogbook />} />
 
           {/* ---------------------- L1 Project Dashboard ----------------------- */}
