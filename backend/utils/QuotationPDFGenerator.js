@@ -1,11 +1,9 @@
-const puppeteer = require('puppeteer');
+const { launchBrowser } = require('./puppeteerConfig');
 
 async function generateQuotationPDF(data) {
+  let browser;
   try {
-    const browser = await puppeteer.launch({
-      headless: 'new',
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
+    browser = await launchBrowser();
     const page = await browser.newPage();
 
     const htmlContent = generateHTML(data);
@@ -28,6 +26,13 @@ async function generateQuotationPDF(data) {
     await browser.close();
     return pdf;
   } catch (error) {
+    if (browser) {
+      try {
+        await browser.close();
+      } catch (closeError) {
+        console.error('Error closing browser:', closeError);
+      }
+    }
     console.error('PDF generation error:', error);
     throw error;
   }
