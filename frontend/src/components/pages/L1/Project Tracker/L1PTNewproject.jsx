@@ -19,6 +19,8 @@ const L1PTNewproject = () => {
     const [filteredProjects, setFilteredProjects] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [sources, setSources] = useState([]);
+    const [quotations, setQuotations] = useState([]);
+    const [invoices, setInvoices] = useState([]);
     const [editingId, setEditingId] = useState(null);
     const [showProb, setShowProb] = useState(false);
 
@@ -50,7 +52,9 @@ const L1PTNewproject = () => {
         Status: '',
         Source: null,
         FollowupDate: '',
-        Probability: ''
+        Probability: '',
+        linkedQuotationNumber: null,
+        linkedInvoiceNumber: null
     });
 
     const timeRangeOptions = [
@@ -64,7 +68,7 @@ const L1PTNewproject = () => {
     const fetchInitialData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [employeesRes, sourcesRes, projectsRes] = await Promise.all([
+            const [employeesRes, sourcesRes, projectsRes, quotationsRes, invoicesRes] = await Promise.all([
                 axios.get(`${apiBaseUrl}/api/visitees`, {
                     headers: { Authorization: `Bearer ${Token}` }
                 }),
@@ -72,6 +76,12 @@ const L1PTNewproject = () => {
                     headers: { Authorization: `Bearer ${Token}` }
                 }),
                 axios.get(`${apiBaseUrl}/api/project`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/quotation`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/invoice`, {
                     headers: { Authorization: `Bearer ${Token}` }
                 })
             ]);
@@ -89,6 +99,27 @@ const L1PTNewproject = () => {
                 value: source.id,
                 label: source.newSource
             })));
+
+            // Format quotations for react-select
+            const formattedQuotations = Array.isArray(quotationsRes.data) 
+                ? quotationsRes.data.map(quote => ({
+                    value: quote.quotationNumber,
+                    label: `${quote.quotationNumber} - ${quote.quotationName || 'N/A'}`,
+                    grandTotal: quote.grandTotal || 0
+                }))
+                : [];
+            setQuotations(formattedQuotations);
+
+            // Format invoices for react-select - check if it's an object with invoices property or direct array
+            const invoicesData = invoicesRes.data.invoices || invoicesRes.data;
+            const formattedInvoices = Array.isArray(invoicesData) 
+                ? invoicesData.map(inv => ({
+                    value: inv.invoiceNumber,
+                    label: `${inv.invoiceNumber} - ${inv.invoiceName || 'N/A'}`,
+                    grandTotal: inv.grandTotal || 0
+                }))
+                : [];
+            setInvoices(formattedInvoices);
 
             projectsRes.data.sort((a, b) => {
                 const dateA = new Date(a.LeadDate);
@@ -197,6 +228,46 @@ const L1PTNewproject = () => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+    const handleQuotationChange = (selectedQuotation) => {
+        setFormData(prev => {
+            // If selecting a quotation, clear invoice selection and update QuotedValue
+            if (selectedQuotation) {
+                return {
+                    ...prev,
+                    linkedQuotationNumber: selectedQuotation,
+                    linkedInvoiceNumber: null, // Clear invoice if quotation is selected
+                    QuotedValue: selectedQuotation.grandTotal.toString()
+                };
+            } else {
+                // If clearing quotation, keep QuotedValue as is
+                return {
+                    ...prev,
+                    linkedQuotationNumber: null
+                };
+            }
+        });
+    };
+
+    const handleInvoiceChange = (selectedInvoice) => {
+        setFormData(prev => {
+            // If selecting an invoice, clear quotation selection and update QuotedValue
+            if (selectedInvoice) {
+                return {
+                    ...prev,
+                    linkedInvoiceNumber: selectedInvoice,
+                    linkedQuotationNumber: null, // Clear quotation if invoice is selected
+                    QuotedValue: selectedInvoice.grandTotal.toString()
+                };
+            } else {
+                // If clearing invoice, keep QuotedValue as is
+                return {
+                    ...prev,
+                    linkedInvoiceNumber: null
+                };
+            }
+        });
+    };
+
     const formatNumberWithCommas = (number) => {
         if (!number) return '';
         const parts = number.toString().split('.');
@@ -248,6 +319,8 @@ const L1PTNewproject = () => {
                 Source: formData.Source.label,
                 FollowupDate: formData.FollowupDate,
                 Probability: formData.Probability,
+                linkedQuotationNumber: formData.linkedQuotationNumber?.value || null,
+                linkedInvoiceNumber: formData.linkedInvoiceNumber?.value || null,
                 AssignedGroup: formData.AssignedGroup.map(member => ({
                     phone: member.phone,
                     email: member.email,
@@ -330,6 +403,14 @@ const L1PTNewproject = () => {
         // Find source in sources
         const source = sources.find(src => src.label === project.Source);
 
+        // Find linked quotation and invoice in the lists
+        const linkedQuotation = project.linkedQuotationNumber 
+            ? quotations.find(q => q.value === project.linkedQuotationNumber)
+            : null;
+        const linkedInvoice = project.linkedInvoiceNumber 
+            ? invoices.find(i => i.value === project.linkedInvoiceNumber)
+            : null;
+
         setFormData({
             ProjectIncharge: incharge || null,
             TypeService: project.TypeService || '',
@@ -345,7 +426,9 @@ const L1PTNewproject = () => {
             Status: project.Status || '',
             Source: source || null,
             FollowupDate: formatDateForInput(project.FollowupDate),
-            Probability: project.Status === 'Pending' ? project.Probability || '' : ''
+            Probability: project.Status === 'Pending' ? project.Probability || '' : '',
+            linkedQuotationNumber: linkedQuotation || null,
+            linkedInvoiceNumber: linkedInvoice || null
         });
 
         setShowProb(project.Status === 'Pending');
@@ -401,7 +484,9 @@ const L1PTNewproject = () => {
             Status: '',
             Source: null,
             FollowupDate: '',
-            Probability: ''
+            Probability: '',
+            linkedQuotationNumber: null,
+            linkedInvoiceNumber: null
         });
         setShowProb(false);
         setEditingId(null);
@@ -487,6 +572,37 @@ const L1PTNewproject = () => {
                                 <option value="Marketing & Branding">Marketing & Branding</option>
                             </select>
                         </div>
+                        <div className='mx-3 w-full'>
+                            <label className='block mb-1'>Link Quotation:</label>
+                            <Select 
+                                className='border border-gray-400 rounded-md shadow-md' 
+                                options={quotations} 
+                                value={formData.linkedQuotationNumber} 
+                                onChange={handleQuotationChange} 
+                                placeholder="Select Quotation*" 
+                                isSearchable 
+                                isClearable
+                                isLoading={isLoading} 
+                                classNamePrefix="select" 
+                            />
+                        </div>
+                        <div className='mx-3 w-full'>
+                            <label className='block mb-1'>Link Invoice:</label>
+                            <Select 
+                                className='border border-gray-400 rounded-md shadow-md' 
+                                options={invoices} 
+                                value={formData.linkedInvoiceNumber} 
+                                onChange={handleInvoiceChange} 
+                                placeholder="Select Invoice*" 
+                                isSearchable 
+                                isClearable
+                                isLoading={isLoading} 
+                                classNamePrefix="select" 
+                            />
+                        </div>
+                    </div>
+
+                    <div className='flex justify-start w-full mb-4'>
                         <div className='mx-3 w-full'>
                             <label className='block mb-1'>Quoted Value:</label>
                             <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="QuotedValue" placeholder='Enter Quoted Value' inputMode="numeric" value={formatNumberWithCommas(formData.QuotedValue)} onChange={(e) => handleChange({

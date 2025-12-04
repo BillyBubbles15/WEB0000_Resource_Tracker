@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useSnackbar } from 'notistack';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import Select from 'react-select';
@@ -15,6 +15,7 @@ const L1BMInvoices = () => {
     const apiBaseUrl = process.env.REACT_APP_BASE_URL;
     const Token = localStorage.getItem('token');
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
 
     const [sources, setSources] = useState([]);
     const [companies, setCompanies] = useState([]);
@@ -65,6 +66,18 @@ const L1BMInvoices = () => {
     useEffect(() => {
         fetchInvoices();
     }, [fetchInvoices]);
+
+    // Read search param from URL and set search query
+    useEffect(() => {
+        const searchParam = searchParams.get('search');
+        if (searchParam) {
+            setSearchQuery(searchParam);
+            setCurrentPage(1); // Reset to first page when filtering
+            // Clear the search param from URL after setting it
+            setSearchParams({});
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         const fetchSources = async () => {

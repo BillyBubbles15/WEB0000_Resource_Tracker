@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import Select from 'react-select';
 
 import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
-import { MdSearch } from "react-icons/md";
+import { MdSearch, MdEditSquare } from "react-icons/md";
+import { FaTrash } from "react-icons/fa";
 
 import L1Layout from '../../Navbar/L1/L1Layout';
 
@@ -14,6 +16,7 @@ const COLORS1 = ['#FF8042', '#8884D8', '#82CA9D', '#0088FE', '#00C49F', '#FFBB28
 const COLORS2 = ['#FF5133', '#89AF57', '#3397FF', '#F3FF33', '#FF33F3', '#33FFF3'];
 
 const timeFilters = [
+    { value: 'all', label: 'All Time' },
     { value: '1m', label: 'Last 1 Month' },
     { value: '3m', label: 'Last 3 Months' },
     { value: '6m', label: 'Last 6 Months' },
@@ -34,12 +37,13 @@ const formatNumberWithCommas = (number) => {
 
 const L1PTDashboard = () => {
     const { enqueueSnackbar } = useSnackbar();
+    const navigate = useNavigate();
     const apiBaseUrl = process.env.REACT_APP_BASE_URL;
     const Token = localStorage.getItem('token');
     
     const [allProjects, setAllProjects] = useState([]);
     const [selectedSource, setSelectedSource] = useState(null);
-    const [timeFilter, setTimeFilter] = useState('1y');
+    const [timeFilter, setTimeFilter] = useState('all');
     const [availableSources, setAvailableSources] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [projectsPerPage] = useState(20);
@@ -50,12 +54,57 @@ const L1PTDashboard = () => {
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
     const [showDatePicker, setShowDatePicker] = useState(false);
+    
+    // Modal and form states
+    const [showModal, setShowModal] = useState(false);
+    const [editingId, setEditingId] = useState(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [employees, setEmployees] = useState([]);
+    const [sources, setSources] = useState([]);
+    const [quotations, setQuotations] = useState([]);
+    const [invoices, setInvoices] = useState([]);
+    const [showProb, setShowProb] = useState(false);
+    
+    const [formData, setFormData] = useState({
+        ProjectIncharge: null,
+        TypeService: '',
+        AssignedGroup: [],
+        QuotedValue: '',
+        TotalExpenditure: '',
+        ProjectName: '',
+        ProjectDescription: '',
+        LeadDate: '',
+        ClientPhone: '',
+        ClientContactName: '',
+        ClientEmail: '',
+        Status: '',
+        Source: null,
+        FollowupDate: '',
+        Probability: '',
+        linkedQuotationNumber: null,
+        linkedInvoiceNumber: null
+    });
 
     const fetchInitialData = useCallback(async () => {
         try {
-            const projectsRes = await axios.get(`${apiBaseUrl}/api/project`, {
-                headers: { Authorization: `Bearer ${Token}` }
-            });
+            const [projectsRes, employeesRes, sourcesRes, quotationsRes, invoicesRes] = await Promise.all([
+                axios.get(`${apiBaseUrl}/api/project`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/visitees`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/source`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/quotation`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                }),
+                axios.get(`${apiBaseUrl}/api/invoice`, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                })
+            ]);
+            
             setAllProjects(projectsRes.data);
             
             // Extract unique sources from projects and format for react-select
@@ -65,6 +114,43 @@ const L1PTDashboard = () => {
                 value: source,
                 label: source
             })));
+            
+            // Set employees
+            setEmployees(employeesRes.data.filter(emp => !["Security", "Reception"].includes(emp.EmpAuthLevel)).map(emp => ({
+                value: emp.id,
+                label: `${emp.EmpFirstName} ${emp.EmpLastName}`,
+                phone: emp.EmpPhone,
+                email: emp.EmpEmail,
+                firstName: emp.EmpFirstName,
+                lastName: emp.EmpLastName
+            })));
+            
+            // Set sources
+            setSources(sourcesRes.data.map(source => ({
+                value: source.id,
+                label: source.newSource
+            })));
+            
+            // Format quotations for react-select
+            const formattedQuotations = Array.isArray(quotationsRes.data) 
+                ? quotationsRes.data.map(quote => ({
+                    value: quote.quotationNumber,
+                    label: `${quote.quotationNumber} - ${quote.quotationName || 'N/A'}`,
+                    grandTotal: quote.grandTotal || 0
+                }))
+                : [];
+            setQuotations(formattedQuotations);
+            
+            // Format invoices for react-select
+            const invoicesData = invoicesRes.data.invoices || invoicesRes.data;
+            const formattedInvoices = Array.isArray(invoicesData) 
+                ? invoicesData.map(inv => ({
+                    value: inv.invoiceNumber,
+                    label: `${inv.invoiceNumber} - ${inv.invoiceName || 'N/A'}`,
+                    grandTotal: inv.grandTotal || 0
+                }))
+                : [];
+            setInvoices(formattedInvoices);
         } catch (error) {
             console.error('Error fetching data:', error);
             enqueueSnackbar('Failed to fetch projects data!', { variant: 'error' });
@@ -77,8 +163,10 @@ const L1PTDashboard = () => {
 
     // Calculate time difference in months
     const getAgeInMonths = (LeadDate) => {
+        if (!LeadDate) return Infinity; // Return Infinity for projects without LeadDate so they're included when filtering
         const now = new Date();
         const createdDate = new Date(LeadDate);
+        if (isNaN(createdDate.getTime())) return Infinity; // Handle invalid dates
         return (now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24 * 30);
     };
 
@@ -89,13 +177,21 @@ const L1PTDashboard = () => {
             
             // Apply time filter
             let timeMatch = true;
-            if (timeFilter !== 'all') {
-                const ageInMonths = getAgeInMonths(project.LeadDate);
-                const projectDate = new Date(project.LeadDate);
-                
-                if (timeFilter === 'custom' && startDate && endDate) {
-                    timeMatch = projectDate >= startDate && projectDate <= endDate;
+            if (timeFilter === 'all') {
+                timeMatch = true; // Show all projects when 'all' is selected
+            } else if (timeFilter === 'custom' && startDate && endDate) {
+                if (!project.LeadDate) {
+                    timeMatch = false; // Exclude projects without LeadDate in custom date range
                 } else {
+                    const projectDate = new Date(project.LeadDate);
+                    timeMatch = !isNaN(projectDate.getTime()) && projectDate >= startDate && projectDate <= endDate;
+                }
+            } else if (timeFilter !== 'all') {
+                // If project doesn't have LeadDate, include it in all time filters (except custom)
+                if (!project.LeadDate) {
+                    timeMatch = true;
+                } else {
+                    const ageInMonths = getAgeInMonths(project.LeadDate);
                     switch(timeFilter) {
                         case '1m': timeMatch = ageInMonths <= 1; break;
                         case '3m': timeMatch = ageInMonths <= 3; break;
@@ -119,9 +215,16 @@ const L1PTDashboard = () => {
         });
         
         // Sort by LeadDate in descending order (most recent first)
+        // Projects without LeadDate will be sorted to the end
         return [...filtered].sort((a, b) => {
-            const dateA = new Date(a.LeadDate || 0);
-            const dateB = new Date(b.LeadDate || 0);
+            if (!a.LeadDate && !b.LeadDate) return 0;
+            if (!a.LeadDate) return 1; // Projects without date go to end
+            if (!b.LeadDate) return -1;
+            const dateA = new Date(a.LeadDate);
+            const dateB = new Date(b.LeadDate);
+            if (isNaN(dateA.getTime()) && isNaN(dateB.getTime())) return 0;
+            if (isNaN(dateA.getTime())) return 1;
+            if (isNaN(dateB.getTime())) return -1;
             return dateB - dateA;
         });
     }, [allProjects, selectedSource, timeFilter, selectedStatusFilter, startDate, endDate]);
@@ -406,10 +509,258 @@ const L1PTDashboard = () => {
     };
 
     // Get sources for filter dropdown
-    const sources = useMemo(() => {
+    const sourceOptions = useMemo(() => {
         return [...new Set(allProjects.map(project => project.Source).filter(Boolean))]
             .map(source => ({ value: source, label: source }));
     }, [allProjects]);
+
+    // Form handlers
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        
+        if (name === 'Status') {
+            const wasPending = formData.Status === 'Pending';
+            const isNoLongerPending = wasPending && value !== 'Pending';
+            
+            setShowProb(value === 'Pending');
+            
+            setFormData(prev => ({
+                ...prev,
+                [name]: value,
+                ...(isNoLongerPending && { Probability: '' })
+            }));
+        } else {
+            setFormData(prev => ({ ...prev, [name]: value }));
+        }
+    };
+
+    const handleSelectChange = (name, value) => {
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleQuotationChange = (selectedQuotation) => {
+        setFormData(prev => {
+            if (selectedQuotation) {
+                return {
+                    ...prev,
+                    linkedQuotationNumber: selectedQuotation,
+                    linkedInvoiceNumber: null,
+                    QuotedValue: selectedQuotation.grandTotal.toString()
+                };
+            } else {
+                return {
+                    ...prev,
+                    linkedQuotationNumber: null
+                };
+            }
+        });
+    };
+
+    const handleInvoiceChange = (selectedInvoice) => {
+        setFormData(prev => {
+            if (selectedInvoice) {
+                return {
+                    ...prev,
+                    linkedInvoiceNumber: selectedInvoice,
+                    linkedQuotationNumber: null,
+                    QuotedValue: selectedInvoice.grandTotal.toString()
+                };
+            } else {
+                return {
+                    ...prev,
+                    linkedInvoiceNumber: null
+                };
+            }
+        });
+    };
+
+    const resetForm = () => {
+        setFormData({
+            ProjectIncharge: null,
+            TypeService: '',
+            AssignedGroup: [],
+            QuotedValue: '',
+            TotalExpenditure: '',
+            ProjectName: '',
+            ProjectDescription: '',
+            LeadDate: '',
+            ClientPhone: '',
+            ClientContactName: '',
+            ClientEmail: '',
+            Status: '',
+            Source: null,
+            FollowupDate: '',
+            Probability: '',
+            linkedQuotationNumber: null,
+            linkedInvoiceNumber: null
+        });
+        setShowProb(false);
+        setEditingId(null);
+        setShowModal(false);
+    };
+
+    const handleEdit = (project) => {
+        setEditingId(project._id || project.projectId);
+        
+        const formatDateForInput = (dateString) => {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            return date.toISOString().split('T')[0];
+        };
+
+        const incharge = employees.find(emp => 
+            emp.email === project.ProjectIncharge?.email || 
+            `${emp.firstName} ${emp.lastName}` === project.ProjectIncharge?.name
+        );
+
+        const assignedGroup = project.AssignedGroup?.map(member => {
+            const emp = employees.find(e => 
+                e.email === member.email || 
+                `${e.firstName} ${e.lastName}` === member.name
+            );
+            return emp || {
+                value: member.email,
+                label: member.name,
+                phone: member.phone,
+                email: member.email,
+                firstName: member.name.split(' ')[0],
+                lastName: member.name.split(' ').slice(1).join(' ')
+            };
+        }) || [];
+
+        const source = sources.find(src => src.label === project.Source);
+
+        const linkedQuotation = project.linkedQuotationNumber 
+            ? quotations.find(q => q.value === project.linkedQuotationNumber)
+            : null;
+        const linkedInvoice = project.linkedInvoiceNumber 
+            ? invoices.find(i => i.value === project.linkedInvoiceNumber)
+            : null;
+
+        setFormData({
+            ProjectIncharge: incharge || null,
+            TypeService: project.TypeService || '',
+            AssignedGroup: assignedGroup,
+            QuotedValue: project.QuotedValue?.toString() || '',
+            TotalExpenditure: project.TotalExpenditure?.toString() || '',
+            ProjectName: project.ProjectName || '',
+            ProjectDescription: project.ProjectDescription || '',
+            LeadDate: formatDateForInput(project.LeadDate),
+            ClientPhone: project.ClientPhone || '',
+            ClientContactName: project.ClientContactName || '',
+            ClientEmail: project.ClientEmail || '',
+            Status: project.Status || '',
+            Source: source || null,
+            FollowupDate: formatDateForInput(project.FollowupDate),
+            Probability: project.Status === 'Pending' ? project.Probability || '' : '',
+            linkedQuotationNumber: linkedQuotation || null,
+            linkedInvoiceNumber: linkedInvoice || null
+        });
+
+        setShowProb(project.Status === 'Pending');
+        setShowModal(true);
+    };
+
+    const handleDelete = async (projectId) => {
+        if (!window.confirm('Are you sure you want to delete this project?')) return;
+        
+        setIsLoading(true);
+        try {
+            await axios.delete(`${apiBaseUrl}/api/project/${projectId}`, {
+                headers: { Authorization: `Bearer ${Token}` }
+            });
+            
+            await fetchInitialData();
+            enqueueSnackbar('Project deleted successfully!', { variant: 'success' });
+        } catch (error) {
+            console.error('Deletion error:', error);
+            enqueueSnackbar(error.response?.data?.message || 'Failed to delete project!', { variant: 'error' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        
+        const requiredFields = [
+            'ProjectIncharge', 'LeadDate', 'FollowupDate', 
+            'Source', 'ClientPhone', 'ClientContactName', 
+            'TypeService', 'Status', 'ProjectName', 'QuotedValue'
+        ];
+        
+        const isEmpty = requiredFields.some(field => 
+            !formData[field] || 
+            (Array.isArray(formData[field]) && formData[field].length === 0)
+        );
+
+        if (formData.AssignedGroup.some(member => member.value === formData.ProjectIncharge?.value)) {
+            return enqueueSnackbar('Project Incharge cannot be in the assigned team!', { variant: 'error' });
+        }
+        
+        if (isEmpty) {
+            return enqueueSnackbar('Please fill all required fields!', { variant: 'error' });
+        }
+
+        setIsLoading(true);
+        try {
+            const payload = {
+                ProjectIncharge: {
+                    phone: formData.ProjectIncharge.phone,
+                    email: formData.ProjectIncharge.email,
+                    firstName: formData.ProjectIncharge.firstName,
+                    lastName: formData.ProjectIncharge.lastName
+                },
+                TypeService: formData.TypeService,
+                ProjectName: formData.ProjectName,
+                ProjectDescription: formData.ProjectDescription,
+                QuotedValue: formData.QuotedValue,
+                TotalExpenditure: formData.TotalExpenditure,
+                LeadDate: formData.LeadDate,
+                ClientPhone: formData.ClientPhone,
+                ClientContactName: formData.ClientContactName,
+                ClientEmail: formData.ClientEmail,
+                Status: formData.Status,
+                Source: formData.Source.label,
+                FollowupDate: formData.FollowupDate,
+                Probability: formData.Probability,
+                linkedQuotationNumber: formData.linkedQuotationNumber?.value || null,
+                linkedInvoiceNumber: formData.linkedInvoiceNumber?.value || null,
+                AssignedGroup: formData.AssignedGroup.map(member => ({
+                    phone: member.phone,
+                    email: member.email,
+                    firstName: member.firstName,
+                    lastName: member.lastName
+                }))
+            };
+
+            let response;
+            if (editingId) {
+                response = await axios.put(`${apiBaseUrl}/api/project/${editingId}`, payload, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                });
+            } else {
+                response = await axios.post(`${apiBaseUrl}/api/project`, payload, {
+                    headers: { Authorization: `Bearer ${Token}` }
+                });
+            }
+            
+            if (response.status >= 200 && response.status < 300) {
+                enqueueSnackbar(`Project ${editingId ? 'Updated' : 'Added'} Successfully!`, { variant: 'success' });
+                resetForm();
+                await fetchInitialData();
+            }
+        } catch (error) {
+            console.error('Submission error:', error);
+            enqueueSnackbar(error.response?.data?.message || 'Connection Error!', { variant: 'error' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const filteredEmployees = formData.ProjectIncharge 
+        ? employees.filter(emp => emp.value !== formData.ProjectIncharge.value)
+        : employees;
 
     return (
         <L1Layout activePage="L1_PT_Dashboard">
@@ -451,6 +802,105 @@ const L1PTDashboard = () => {
                     <div className="w-full">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Status:</label>
                         <Select options={statusOptions} value={selectedStatusFilter} onChange={handleStatusFilterChange} isClearable placeholder="Select status..."className="react-select-container shadow-md" classNamePrefix="react-select" />
+                    </div>
+                </div>
+
+                <br /><br />
+                {/* Projects Table */}
+                <div className="bg-white shadow rounded-lg overflow-hidden p-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 space-y-4 md:space-y-0">
+                        <h1 className="text-2xl font-semibold">Project List</h1>
+
+                        <div className="flex flex-col space-y-2 md:space-y-0 md:flex-row md:items-center md:space-x-4 w-full md:w-auto">
+                            <div className="relative">
+                            <input type="text" placeholder="Search projects..." className="border border-gray-300 rounded-md shadow-md pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-64" value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} />
+                            <MdSearch className="absolute left-3 top-3 text-gray-400" size={18} />
+                            </div>
+
+                            {/* Filter by vendor */}
+                            <div className="w-full md:w-48">
+                            <Select className="shadow-md" placeholder="Filter by vendor" options={sourceOptions} value={selectedSourceFilter} onChange={setSelectedSourceFilter} isClearable />
+                            </div>
+
+                            {totalFilteredProjects > projectsPerPage && (
+                            <div className="flex items-center space-x-2">
+                                <button onClick={() => paginate(currentPage - 1)} disabled={currentPage === 1} className={`px-3 py-1 rounded ${currentPage === 1 ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`} > <IoCaretBack size={20} /> </button>
+                                <span className="text-sm bg-gray-200 rounded-sm shadow-md px-3 py-1 font-medium">{currentPage} / {totalPages}</span>
+                                <button onClick={() => paginate(currentPage + 1)} disabled={currentPage === totalPages} className={`px-3 py-1 rounded ${currentPage === totalPages ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`} > <IoCaretForwardOutline size={20} /> </button>
+                            </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <hr /><hr /><br />
+                    <div className="overflow-x-auto max-h-[500px]">
+                        <table className='min-w-full bg-white border border-gray-200'>
+                            <thead className='bg-gray-50 sticky top-0'>
+                                <tr>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Project Name</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Incharge</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Value</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Vendor</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Status</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Init Date</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Creation Date</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Follow-up Date</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Service Type</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Team Assigned</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Edit</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Delete</th>
+                                </tr>
+                            </thead>
+                            <tbody className='divide-y divide-gray-200'>
+                                {currentProjects.map((project) => (
+                                    <tr key={project._id || project.projectId} className='odd:bg-gray-200 hover:bg-blue-200'>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm font-medium text-gray-900'><h1 className='font-semibold'>{project.ProjectName || '-'}</h1><h1 className='text-xs text-gray-500 mt-1' title={project.ProjectDescription}>{project.ProjectDescription ? `${project.ProjectDescription.substring(0, 30)}${project.ProjectDescription.length > 30 ? '...' : ''}` : '-'}</h1></td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.ProjectIncharge?.name}</h1><h1 className='text-xs text-gray-500'>{project.ProjectIncharge?.phone || '-'}</h1></td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>
+                                            <h1>{project.QuotedValue ? `₹${formatNumberWithCommas(project.QuotedValue)}` : '-'}</h1>
+                                            {project.linkedQuotationNumber && (
+                                                <h1 
+                                                    className='text-xs text-blue-600 hover:text-blue-800 hover:underline cursor-pointer mt-1'
+                                                    onClick={() => navigate(`/L1_BM_Quotations?search=${project.linkedQuotationNumber}`)}
+                                                    title="Click to view quotation"
+                                                >
+                                                    Quote: {project.linkedQuotationNumber}
+                                                </h1>
+                                            )}
+                                            {project.linkedInvoiceNumber && (
+                                                <h1 
+                                                    className='text-xs text-blue-600 hover:text-blue-800 hover:underline cursor-pointer mt-1'
+                                                    onClick={() => navigate(`/L1_BM_Invoices?search=${project.linkedInvoiceNumber}`)}
+                                                    title="Click to view invoice"
+                                                >
+                                                    Invoice: {project.linkedInvoiceNumber}
+                                                </h1>
+                                            )}
+                                        </td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.Source || '-'}</h1><h1 className='text-xs text-gray-500'>{project.ClientContactName || '-'}</h1></td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm'><span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${project.Status === 'Completed' ? 'bg-green-100 text-green-800' : project.Status === 'In-Progress' ? 'bg-blue-100 text-blue-800' : project.Status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-800'}`}>{project.Status || '-'}{project.Probability && project.Status === 'Pending' && (<span className='ml-1'>({project.Probability})</span>)}</span></td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.LeadDate)}</td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-500'>{project.CreatedAt ? new Date(project.CreatedAt).toLocaleDateString('en-GB') : '-'}</td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.FollowupDate)}</td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.TypeService || '-'}</td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>
+                                            {project.AssignedGroup?.length > 0 ? (
+                                                project.AssignedGroup.map((member, index) => (
+                                                    <span key={index}>
+                                                        {member.name}
+                                                        {index < project.AssignedGroup.length - 1 ? ', ' : ''}
+                                                    </span>
+                                                ))
+                                            ) : (   
+                                                <span className="text-gray-400">-</span>
+                                            )}
+                                        </td>
+                                        <td onClick={() => handleEdit(project)} className='px-4 py-1 cursor-pointer border border-gray-400 text-blue-600 hover:bg-blue-600 hover:text-gray-100 whitespace-nowrap text-center'><button className='flex'> <MdEditSquare size={20}/>&nbsp; Edit </button></td>
+                                        <td onClick={() => handleDelete(project._id || project.projectId)} className='px-4 py-1 cursor-pointer border border-gray-400 text-pink-600 hover:bg-pink-600 hover:text-gray-100 text-center whitespace-nowrap'><button className='flex'> <FaTrash size={18}/>&nbsp; Delete </button></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -754,83 +1204,167 @@ const L1PTDashboard = () => {
                         )}
                     </div>
                 </div>
-                
-                <br /><br />
-                {/* Projects Table */}
-                <div className="bg-white shadow rounded-lg overflow-hidden p-4">
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 space-y-4 md:space-y-0">
-                        <h1 className="text-2xl font-semibold">Project List</h1>
-
-                        <div className="flex flex-col space-y-2 md:space-y-0 md:flex-row md:items-center md:space-x-4 w-full md:w-auto">
-                            <div className="relative">
-                            <input type="text" placeholder="Search projects..." className="border border-gray-300 rounded-md shadow-md pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-64" value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} />
-                            <MdSearch className="absolute left-3 top-3 text-gray-400" size={18} />
-                            </div>
-
-                            {/* Filter by vendor */}
-                            <div className="w-full md:w-48">
-                            <Select className="shadow-md" placeholder="Filter by vendor" options={sources} value={selectedSourceFilter} onChange={setSelectedSourceFilter} isClearable />
-                            </div>
-
-                            {filteredProjects.length > projectsPerPage && (
-                            <div className="flex items-center space-x-2">
-                                <button onClick={() => paginate(currentPage - 1)} disabled={currentPage === 1} className={`px-3 py-1 rounded ${currentPage === 1 ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`} > <IoCaretBack size={20} /> </button>
-                                <span className="text-sm bg-gray-200 rounded-sm shadow-md px-3 py-1 font-medium">{currentPage} / {totalPages}</span>
-                                <button onClick={() => paginate(currentPage + 1)} disabled={currentPage === totalPages} className={`px-3 py-1 rounded ${currentPage === totalPages ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`} > <IoCaretForwardOutline size={20} /> </button>
-                            </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <hr /><hr /><br />
-                    <div className="overflow-x-auto max-h-[500px]">
-                        <table className='min-w-full bg-white border border-gray-200'>
-                            <thead className='bg-gray-50 sticky top-0'>
-                                <tr>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Project Name</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Initialization Date</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Incharge</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Service Type</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Value</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Vendor</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Creation Date</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Status</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Next Follow-up Date</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Team Assigned</th>
-                                </tr>
-                            </thead>
-                            <tbody className='divide-y divide-gray-200'>
-                                {currentProjects.map((project) => (
-                                    <tr key={project._id || project.projectId} className='odd:bg-gray-200 hover:bg-blue-200'>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm font-medium text-gray-900'><h1 className='font-semibold'>{project.ProjectName || '-'}</h1><h1 className='text-xs text-gray-500 mt-1' title={project.ProjectDescription}>{project.ProjectDescription ? `${project.ProjectDescription.substring(0, 30)}${project.ProjectDescription.length > 30 ? '...' : ''}` : '-'}</h1></td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.LeadDate)}</td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.ProjectIncharge?.name}</h1><h1 className='text-xs text-gray-500'>{project.ProjectIncharge?.phone || '-'}</h1></td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.TypeService || '-'}</td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{project.QuotedValue ? `₹${formatNumberWithCommas(project.QuotedValue)}` : '-'}</td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.Source || '-'}</h1><h1 className='text-xs text-gray-500'>{project.ClientContactName || '-'}</h1></td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-500'>{project.CreatedAt ? new Date(project.CreatedAt).toLocaleDateString('en-GB') : '-'}</td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm'><span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${project.Status === 'Completed' ? 'bg-green-100 text-green-800' : project.Status === 'In-Progress' ? 'bg-blue-100 text-blue-800' : project.Status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-800'}`}>{project.Status || '-'}{project.Probability && project.Status === 'Pending' && (<span className='ml-1'>({project.Probability})</span>)}</span></td>
-                                        <td className='px-4 py-1 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.FollowupDate)}</td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>
-                                            {project.AssignedGroup?.length > 0 ? (
-                                                project.AssignedGroup.map((member, index) => (
-                                                    <span key={index}>
-                                                        {member.name}
-                                                        {index < project.AssignedGroup.length - 1 ? ', ' : ''}
-                                                    </span>
-                                                ))
-                                            ) : (   
-                                                <span className="text-gray-400">-</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
             <br /><br /><br /><br />
+            
+            {/* Modal for Edit/Add Project */}
+            {showModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] overflow-y-auto">
+                        <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex justify-between items-center">
+                            <h2 className="text-2xl font-semibold">{editingId ? 'Edit Project Details' : 'Add Project Details'}</h2>
+                            <button onClick={resetForm} className="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                        </div>
+                        
+                        <div className="p-6">
+                            <form onSubmit={handleSubmit}>
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Project Incharge:</label>
+                                        <Select className='border border-gray-400 rounded-md shadow-md' options={employees} value={formData.ProjectIncharge} onChange={(value) => handleSelectChange('ProjectIncharge', value)} placeholder="Select Project Incharge" isSearchable isLoading={isLoading} classNamePrefix="select" />
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Project Initialization Date:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="date" name="LeadDate" value={formData.LeadDate} onChange={handleChange} required />
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Project Vendor:</label>
+                                        <Select className='border border-gray-400 rounded-md shadow-md' options={sources} value={formData.Source} onChange={(value) => handleSelectChange('Source', value)} placeholder="Select Vendor" isSearchable isLoading={isLoading} classNamePrefix="select" />
+                                    </div>
+                                </div>
+
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-4 w-1/3'>
+                                        <label className='block mb-1'>Vendor Contact Person Name:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="ClientContactName" placeholder='Enter Name' value={formData.ClientContactName} onChange={handleChange} required />
+                                    </div>
+                                    <div className='mx-4 w-1/3'>
+                                        <label className='block mb-1'>Vendor Mobile Number:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="tel" name="ClientPhone" placeholder='Enter Mobile Number' minLength={10} maxLength={10} value={formData.ClientPhone} onChange={handleChange} required />
+                                    </div>
+                                    <div className='mx-4 w-1/3'>
+                                        <label className='block mb-1'>Vendor Email ID:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="email" name="ClientEmail" placeholder='Enter Email ID' value={formData.ClientEmail} onChange={handleChange} />
+                                    </div>
+                                </div>
+
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Project Name:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="ProjectName" placeholder='Enter Project Name' value={formData.ProjectName} onChange={handleChange} required />
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Type of Service:</label>
+                                        <select className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' name="TypeService" value={formData.TypeService} onChange={handleChange} required >
+                                            <option value="" disabled>Select Service Type</option>
+                                            <option value="Facility Management Service">Facility Management Service</option>
+                                            <option value="Equipment & Asset Maintenance">Equipment & Asset Maintenance</option>
+                                            <option value="IoT & Sensor Services">IoT & Sensor Services</option>
+                                            <option value="IT & Software Services">IT & Software Services</option>
+                                            <option value="Logistics & Supply Chain">Logistics & Supply Chain</option>
+                                            <option value="Manpower & Staffing">Manpower & Staffing</option>
+                                            <option value="Marketing & Branding">Marketing & Branding</option>
+                                        </select>
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Link Quotation:</label>
+                                        <Select 
+                                            className='border border-gray-400 rounded-md shadow-md' 
+                                            options={quotations} 
+                                            value={formData.linkedQuotationNumber} 
+                                            onChange={handleQuotationChange} 
+                                            placeholder="Select Quotation*" 
+                                            isSearchable 
+                                            isClearable
+                                            isLoading={isLoading} 
+                                            classNamePrefix="select" 
+                                        />
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Link Invoice:</label>
+                                        <Select 
+                                            className='border border-gray-400 rounded-md shadow-md' 
+                                            options={invoices} 
+                                            value={formData.linkedInvoiceNumber} 
+                                            onChange={handleInvoiceChange} 
+                                            placeholder="Select Invoice*" 
+                                            isSearchable 
+                                            isClearable
+                                            isLoading={isLoading} 
+                                            classNamePrefix="select" 
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Quoted Value:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="QuotedValue" placeholder='Enter Quoted Value' inputMode="numeric" value={formatNumberWithCommas(formData.QuotedValue)} onChange={(e) => handleChange({
+                                            target: {
+                                                name: 'QuotedValue',
+                                                value: e.target.value.replace(/,/g, '').replace(/\D/g, '')
+                                            }
+                                        })} required/>
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Total Expenditure:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="TotalExpenditure" placeholder='Enter Total Expenditure' inputMode="numeric" value={formatNumberWithCommas(formData.TotalExpenditure)} onChange={(e) => handleChange({
+                                            target: {
+                                                name: 'TotalExpenditure',
+                                                value: e.target.value.replace(/,/g, '').replace(/\D/g, '')
+                                            }
+                                        })} />
+                                    </div>
+                                </div>
+
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Assign Team:</label>
+                                        <Select options={filteredEmployees} className='border border-gray-400 rounded-md shadow-md' value={formData.AssignedGroup} onChange={(value) => handleSelectChange('AssignedGroup', value)} placeholder="Select Team Members" isMulti isSearchable classNamePrefix="select" />
+                                    </div>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Status:</label>
+                                        <select className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' name="Status" value={formData.Status} onChange={handleChange} required >
+                                            <option value="" disabled>Select Current Status</option>
+                                            <option value="Pending">Pending</option>
+                                            <option value="In-Progress">In-Progress</option>
+                                            <option value="Completed">Completed</option>
+                                            <option value="Recurring">Recurring</option>
+                                        </select>
+                                    </div>
+                                    {showProb && (
+                                        <div className='mx-3 w-full'>
+                                            <label className='block mb-1'>Probability:</label>
+                                            <select className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' name="Probability" value={formData.Probability} onChange={handleChange} >
+                                                <option value="" disabled>Select Probability</option>
+                                                <option value="High">High</option>
+                                                <option value="Medium">Medium</option>
+                                                <option value="Low">Low</option>
+                                            </select>
+                                        </div>
+                                    )}
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Next Follow-up Date:</label>
+                                        <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="date" name="FollowupDate" value={formData.FollowupDate} onChange={handleChange} required />
+                                    </div>
+                                </div>
+
+                                <div className='flex justify-start w-full mb-4'>
+                                    <div className='mx-3 w-full'>
+                                        <label className='block mb-1'>Project Description:</label>
+                                        <textarea className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none min-h-[100px]' name="ProjectDescription" placeholder='Enter detailed project description...' value={formData.ProjectDescription} onChange={handleChange}/>
+                                    </div>
+                                </div>
+
+                                <div className='flex mt-8 justify-center'>
+                                    <button type="submit" className='mx-2 py-2 px-5 bg-blue-600 hover:bg-blue-800 shadow-md text-white rounded-sm disabled:opacity-50' disabled={isLoading}>{isLoading ? editingId ? 'Updating...' : 'Submitting...' : editingId ? 'Update' : 'Submit'}</button>
+                                    <button type="button" onClick={resetForm} className='mx-2 py-2 px-5 bg-pink-600 hover:bg-pink-800 shadow-md text-white rounded-sm'>Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
         </L1Layout>
     );
 };

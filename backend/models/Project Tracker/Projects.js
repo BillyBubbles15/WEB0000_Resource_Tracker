@@ -42,6 +42,8 @@ const projectSchema = new mongoose.Schema({
     Source: { type: String, required: true },
     FollowupDate: { type: Date, required: true },
     Probability: { type: String },
+    linkedQuotationNumber: { type: String },
+    linkedInvoiceNumber: { type: String },
     CreatedAt: { type: Date, default: Date.now },
     UpdatedAt: { type: Date, default: Date.now }
 }, {
