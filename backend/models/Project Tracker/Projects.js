@@ -44,6 +44,7 @@ const projectSchema = new mongoose.Schema({
     Probability: { type: String },
     linkedQuotationNumber: { type: String },
     linkedInvoiceNumber: { type: String },
+    lastWeeklyEmailSent: { type: Date },
     CreatedAt: { type: Date, default: Date.now },
     UpdatedAt: { type: Date, default: Date.now }
 }, {
@@ -330,7 +331,7 @@ router.put('/project/:id', verifyToken, async (req, res) => {
     try {
         const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, TotalExpenditure, ProjectName, 
                LeadDate, ClientPhone, ProjectDescription, ClientContactName, ClientEmail, 
-               Status, Source, FollowupDate, Probability } = req.body;
+               Status, Source, FollowupDate, Probability, linkedQuotationNumber, linkedInvoiceNumber } = req.body;
 
         // Validate assigned group members
         if (AssignedGroup && AssignedGroup.length > 0) {
@@ -367,6 +368,8 @@ router.put('/project/:id', verifyToken, async (req, res) => {
             Source,
             FollowupDate: new Date(FollowupDate),
             Probability,
+            linkedQuotationNumber: linkedQuotationNumber || null,
+            linkedInvoiceNumber: linkedInvoiceNumber || null,
             UpdatedAt: Date.now()
         };
 
@@ -385,8 +388,7 @@ router.put('/project/:id', verifyToken, async (req, res) => {
             return res.status(404).json({ message: 'Project not found' });
         }
 
-        // Send update notification to entire team including incharge
-        await sendProjectNotification(updatedProject, 'updated');
+        // Email notification removed for PUT updates to avoid spam
 
         res.json(updatedProject);
     } catch (error) {
@@ -396,6 +398,62 @@ router.put('/project/:id', verifyToken, async (req, res) => {
         } else {
             res.status(500).json({ message: 'Server error', error: error.message });
         }
+    }
+});
+
+// Update project status only (no email notification)
+router.patch('/project/:id/status', verifyToken, async (req, res) => {
+    try {
+        const { Status, Probability } = req.body;
+
+        if (!Status) {
+            return res.status(400).json({ message: 'Status is required' });
+        }
+
+        const updateData = {
+            Status,
+            UpdatedAt: Date.now()
+        };
+
+        // Only add Probability if Status is Pending
+        if (Status === 'Pending' && Probability) {
+            updateData.Probability = Probability;
+        } else if (Status !== 'Pending') {
+            // Clear Probability if status is not Pending
+            updateData.Probability = '';
+        }
+
+        // Reset lastWeeklyEmailSent if status changes from In-Progress to something else
+        const currentProject = await Project.findOne({
+            $or: [
+                { _id: req.params.id },
+                { projectId: req.params.id }
+            ]
+        });
+
+        if (currentProject && currentProject.Status === 'In-Progress' && Status !== 'In-Progress') {
+            updateData.lastWeeklyEmailSent = null;
+        }
+
+        const updatedProject = await Project.findOneAndUpdate(
+            { 
+                $or: [
+                    { _id: req.params.id },
+                    { projectId: req.params.id }
+                ] 
+            },
+            updateData,
+            { new: true, runValidators: true }
+        );
+
+        if (!updatedProject) {
+            return res.status(404).json({ message: 'Project not found' });
+        }
+
+        res.json(updatedProject);
+    } catch (error) {
+        console.error('Error updating project status:', error);
+        res.status(500).json({ message: 'Server error', error: error.message });
     }
 });
 
@@ -526,10 +584,135 @@ async function sendFollowupNotification(project) {
     }
 }
 
-// Schedule the followup check to run every day at 9 AM
+// Function to send weekly emails for In-Progress projects
+async function sendWeeklyInProgressEmails() {
+    try {
+        const today = new Date();
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        
+        // Find all In-Progress projects that either:
+        // 1. Have never received a weekly email (lastWeeklyEmailSent is null/undefined)
+        // 2. Last received a weekly email more than 7 days ago
+        const projects = await Project.find({
+            Status: 'In-Progress',
+            $or: [
+                { lastWeeklyEmailSent: { $exists: false } },
+                { lastWeeklyEmailSent: null },
+                { lastWeeklyEmailSent: { $lt: sevenDaysAgo } }
+            ]
+        });
+
+        console.log(`Found ${projects.length} In-Progress projects for weekly email notification`);
+
+        for (const project of projects) {
+            await sendWeeklyInProgressNotification(project);
+            
+            // Update lastWeeklyEmailSent to today
+            await Project.updateOne(
+                { _id: project._id },
+                { $set: { lastWeeklyEmailSent: today } }
+            );
+        }
+    } catch (error) {
+        console.error('Error in weekly In-Progress email check:', error);
+    }
+}
+
+// Function to send weekly email for a single In-Progress project
+async function sendWeeklyInProgressNotification(project) {
+    try {
+        // Get all unique emails (incharge + assigned group)
+        const emails = new Set([
+            project.ProjectIncharge.email,
+            ...project.AssignedGroup.map(member => member.email)
+        ]);
+
+        // Remove any undefined/null emails
+        emails.delete(undefined);
+        emails.delete(null);
+
+        if (emails.size === 0) {
+            console.log('No valid emails found for weekly In-Progress notification');
+            return;
+        }
+
+        const mailOptions = {
+            from: `Webinn Resource Tracker <${process.env.EMAIL_USER}>`,
+            to: Array.from(emails).join(', '),
+            subject: `Weekly Update: Project ${project.ProjectName} - In-Progress Status`,
+            html: `
+                <div style="font-family: Arial, sans-serif; line-height: 1.6; max-width: 800px; margin: 0 auto;">
+                    <h2 style="color: #2c3e50;">Weekly In-Progress Project Update</h2>
+                    <p style="font-size: 16px;">This is a weekly reminder that the following project is still in progress:</p>
+                    
+                    <div style="background-color: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0;">
+                        <h3 style="color: #3498db; margin-top: 0;">Project Details</h3>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd; width: 30%;"><strong>Project ID:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.projectId}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Project Name:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.ProjectName}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Type of Service:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.TypeService}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Status:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><span style="background-color: #3498db; color: white; padding: 4px 8px; border-radius: 3px;">In-Progress</span></td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Quoted Value:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">₹${project.QuotedValue?.toLocaleString('en-IN') || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Total Expenditure:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">₹${project.TotalExpenditure?.toLocaleString('en-IN') || '0'}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Project Incharge:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${project.ProjectIncharge.name}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Next Follow-up:</strong></td>
+                                <td style="padding: 8px; border-bottom: 1px solid #ddd;">${new Date(project.FollowupDate).toLocaleDateString('en-IN')}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <div style="margin-top: 20px; padding: 15px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px;">
+                        <p style="margin: 0; font-weight: bold; color: #856404;">Action Required:</p>
+                        <p style="margin: 5px 0 0 0;">Please review the project status and update if necessary. This is an automated weekly reminder for all In-Progress projects.</p>
+                    </div>
+                    
+                    <div style="margin-top: 30px; font-size: 14px; color: #7f8c8d;">
+                        <p>This is an automated weekly notification. Please do not reply to this email.</p>
+                    </div>
+                </div>
+            `
+        };
+
+        await transporter.sendMail(mailOptions);
+        console.log(`Weekly In-Progress email sent for project: ${project.ProjectName}`);
+    } catch (error) {
+        console.error('Error sending weekly In-Progress notification:', error);
+    }
+}
+
+// Schedule the followup check to run every day at 8 AM
 cron.schedule('0 8 * * *', () => {
     console.log('Running daily followup check...');
     checkAndHandleFollowups();
+});
+
+// Schedule weekly In-Progress email check to run every Monday at 9 AM
+cron.schedule('0 9 * * 1', () => {
+    console.log('Running weekly In-Progress email check...');
+    sendWeeklyInProgressEmails();
 });
 
 router.use((req, res, next) => { 
