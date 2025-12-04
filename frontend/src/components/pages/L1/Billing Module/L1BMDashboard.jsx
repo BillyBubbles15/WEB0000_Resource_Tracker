@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useSnackbar } from 'notistack';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
 import Select from 'react-select';
+import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
 
 import L1Layout from '../../Navbar/L1/L1Layout';
 
@@ -275,91 +276,9 @@ const L1BMDashboard = () => {
     </div>
   );
 
-  // Pagination component
-  const Pagination = ({ currentPage, totalPages, onPageChange, itemsPerPage, totalItems }) => {
-    const pageNumbers = [];
-    const maxVisiblePages = 5;
-    
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    
-    for (let i = startPage; i <= endPage; i++) {
-      pageNumbers.push(i);
-    }
-
-    return (
-      <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-gray-200 sm:px-6">
-        <div className="flex items-center text-sm text-gray-700">
-          <span>
-            Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} results
-          </span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => onPageChange(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Previous
-          </button>
-          
-          {startPage > 1 && (
-            <>
-              <button
-                onClick={() => onPageChange(1)}
-                className="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-              >
-                1
-              </button>
-              {startPage > 2 && (
-                <span className="px-2 text-gray-500">...</span>
-              )}
-            </>
-          )}
-          
-          {pageNumbers.map(number => (
-            <button
-              key={number}
-              onClick={() => onPageChange(number)}
-              className={`px-3 py-1 text-sm font-medium rounded-md ${
-                currentPage === number
-                  ? 'text-white bg-blue-600 border border-blue-600'
-                  : 'text-gray-500 bg-white border border-gray-300 hover:bg-gray-50'
-              }`}
-            >
-              {number}
-            </button>
-          ))}
-          
-          {endPage < totalPages && (
-            <>
-              {endPage < totalPages - 1 && (
-                <span className="px-2 text-gray-500">...</span>
-              )}
-              <button
-                onClick={() => onPageChange(totalPages)}
-                className="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-              >
-                {totalPages}
-              </button>
-            </>
-          )}
-          
-          <button
-            onClick={() => onPageChange(currentPage + 1)}
-            disabled={currentPage === totalPages}
-            className="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    );
-  };
+  // Pagination helper functions
+  const paginateInvoices = (pageNumber) => setCurrentInvoicePage(pageNumber);
+  const paginateQuotations = (pageNumber) => setCurrentQuotationPage(pageNumber);
 
   if (loading) return <div className="p-8">Loading...</div>;
 
@@ -407,6 +326,81 @@ const L1BMDashboard = () => {
         <div className="p-6 bg-gradient-to-r from-green-600 to-green-800 text-white rounded-lg shadow-md mb-6">
           <h1 className="text-3xl font-bold">Invoicing Section</h1>
         </div>
+          
+          {/* Invoices Table */}
+          <div className="bg-white p-4 rounded-lg shadow mb-8">
+            <h2 className="text-lg font-semibold text-blue-700 mb-4">Recent Invoices</h2>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-950">
+                  <tr>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Number</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Billed From</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Invoice Details</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Date</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Amount</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {currentInvoices.map((invoice) => (
+                    <tr key={invoice._id} className="hover:bg-blue-50 even:bg-gray-50">
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">{invoice.invoiceNumber}</td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
+                        <h1 className="text-sm text-gray-900">{invoice.billedFrom?.companyName}</h1>
+                        <h1 className="text-sm text-gray-500">{invoice.billedFrom?.companyType}</h1>
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
+                        <h1 className="text-sm font-medium text-gray-900">{invoice.invoiceName}</h1>
+                        <h1 className="text-sm text-gray-500">{invoice.billedTo?.organizationName}</h1>
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
+                        {invoice.invoiceDate ? new Date(invoice.invoiceDate).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
+                        ₹{invoice.grandTotal?.toFixed(2) || '0.00'}
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500 text-center">
+                        <select
+                          value={invoice.status || 'draft'}
+                          onChange={e => handleInvoiceStatusChange(invoice._id, e.target.value)}
+                          className="px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                          disabled={updatingStatus}
+                        >
+                          <option value="draft">Draft</option>
+                          <option value="submitted">Submitted</option>
+                          <option value="cleared">Cleared</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredInvoices.length === 0 && (
+              <div className="text-center py-4 text-gray-500">No invoices found for the selected filters.</div>
+            )}
+            {filteredInvoices.length > invoicesPerPage && (
+              <div className="flex items-center justify-end space-x-2 mt-4">
+                <button 
+                  onClick={() => paginateInvoices(currentInvoicePage - 1)} 
+                  disabled={currentInvoicePage === 1} 
+                  className={`px-3 py-1 rounded ${currentInvoicePage === 1 ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`}
+                >
+                  <IoCaretBack size={20} />
+                </button>
+                <span className="text-sm bg-gray-200 rounded-sm shadow-md px-3 py-1 font-medium">{currentInvoicePage} / {totalInvoicePages}</span>
+                <button 
+                  onClick={() => paginateInvoices(currentInvoicePage + 1)} 
+                  disabled={currentInvoicePage === totalInvoicePages} 
+                  className={`px-3 py-1 rounded ${currentInvoicePage === totalInvoicePages ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`}
+                >
+                  <IoCaretForwardOutline size={20} />
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {/* Total Pending Payment Card */}
@@ -520,70 +514,6 @@ const L1BMDashboard = () => {
             {renderPie(invoiceBilledToData, 'Invoices by Billed To', PIE_CHART_PALETTES.invoiceBilledTo)}
             {renderPie(invoiceShippedToData, 'Invoices by Shipped To', PIE_CHART_PALETTES.invoiceShippedTo)}
           </div>
-
-          {/* Invoices Table */}
-          <div className="bg-white p-4 rounded-lg shadow mb-8">
-            <h2 className="text-lg font-semibold text-blue-700 mb-4">Recent Invoices</h2>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-950">
-                  <tr>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Number</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Billed From</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Invoice Details</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Date</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Amount</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {currentInvoices.map((invoice) => (
-                    <tr key={invoice._id} className="hover:bg-blue-50 even:bg-gray-50">
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">{invoice.invoiceNumber}</td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
-                        <h1 className="text-sm text-gray-900">{invoice.billedFrom?.companyName}</h1>
-                        <h1 className="text-sm text-gray-500">{invoice.billedFrom?.companyType}</h1>
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
-                        <h1 className="text-sm font-medium text-gray-900">{invoice.invoiceName}</h1>
-                        <h1 className="text-sm text-gray-500">{invoice.billedTo?.organizationName}</h1>
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
-                        {invoice.invoiceDate ? new Date(invoice.invoiceDate).toLocaleDateString() : 'N/A'}
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
-                        ₹{invoice.grandTotal?.toFixed(2) || '0.00'}
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500 text-center">
-                        <select
-                          value={invoice.status || 'draft'}
-                          onChange={e => handleInvoiceStatusChange(invoice._id, e.target.value)}
-                          className="px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                          disabled={updatingStatus}
-                        >
-                          <option value="draft">Draft</option>
-                          <option value="submitted">Submitted</option>
-                          <option value="cleared">Cleared</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {filteredInvoices.length === 0 && (
-              <div className="text-center py-4 text-gray-500">No invoices found for the selected filters.</div>
-            )}
-            {filteredInvoices.length > 0 && (
-              <Pagination
-                currentPage={currentInvoicePage}
-                totalPages={totalInvoicePages}
-                onPageChange={setCurrentInvoicePage}
-                itemsPerPage={invoicesPerPage}
-                totalItems={filteredInvoices.length}
-              />
-            )}
-          </div>
         </div>
 
         <br /><br /><br />
@@ -593,6 +523,81 @@ const L1BMDashboard = () => {
         <div className="p-6 bg-gradient-to-r from-cyan-600 to-cyan-800 text-white rounded-lg shadow-md mb-6">
           <h1 className="text-3xl font-bold">Quotations Section</h1>
         </div>
+          
+          {/* Quotations Table */}
+          <div className="bg-white p-4 rounded-lg shadow mb-8">
+            <h2 className="text-lg font-semibold text-cyan-700 mb-4">Recent Quotations</h2>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-950">
+                  <tr>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Number</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Billed From</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Quotation Details</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Date</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Amount</th>
+                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {currentQuotations.map((quotation) => (
+                    <tr key={quotation._id} className="hover:bg-cyan-50 even:bg-gray-50">
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">{quotation.quotationNumber}</td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
+                        <h1 className="text-sm text-gray-900">{quotation.billedFrom?.companyName}</h1>
+                        <h1 className="text-sm text-gray-500">{quotation.billedFrom?.companyType}</h1>
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
+                        <h1 className="text-sm font-medium text-gray-900">{quotation.quotationName}</h1>
+                        <h1 className="text-sm text-gray-500">{quotation.billedTo?.organizationName}</h1>
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
+                        {quotation.invoiceDate ? new Date(quotation.invoiceDate).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
+                        ₹{quotation.grandTotal?.toFixed(2) || '0.00'}
+                      </td>
+                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500 text-center">
+                        <select
+                          value={quotation.status || 'draft'}
+                          onChange={e => handleQuotationStatusChange(quotation._id, e.target.value)}
+                          className="px-3 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                          disabled={updatingStatus}
+                        >
+                          <option value="draft">Draft</option>
+                          <option value="submitted">Submitted</option>
+                          <option value="accepted">Accepted</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredQuotations.length === 0 && (
+              <div className="text-center py-4 text-gray-500">No quotations found for the selected filters.</div>
+            )}
+            {filteredQuotations.length > quotationsPerPage && (
+              <div className="flex items-center justify-end space-x-2 mt-4">
+                <button 
+                  onClick={() => paginateQuotations(currentQuotationPage - 1)} 
+                  disabled={currentQuotationPage === 1} 
+                  className={`px-3 py-1 rounded ${currentQuotationPage === 1 ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`}
+                >
+                  <IoCaretBack size={20} />
+                </button>
+                <span className="text-sm bg-gray-200 rounded-sm shadow-md px-3 py-1 font-medium">{currentQuotationPage} / {totalQuotationPages}</span>
+                <button 
+                  onClick={() => paginateQuotations(currentQuotationPage + 1)} 
+                  disabled={currentQuotationPage === totalQuotationPages} 
+                  className={`px-3 py-1 rounded ${currentQuotationPage === totalQuotationPages ? 'bg-blue-300 text-gray-100 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-800 text-white'}`}
+                >
+                  <IoCaretForwardOutline size={20} />
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Quotation Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {/* Total Quoted Value */}
@@ -653,70 +658,6 @@ const L1BMDashboard = () => {
             {renderPie(quotationStatusData, 'Quotations by Status', PIE_CHART_PALETTES.quotationStatus)}
             {renderPie(quotationBilledToData, 'Quotations by Billed To', PIE_CHART_PALETTES.quotationBilledTo)}
             {renderPie(quotationShippedToData, 'Quotations by Shipped To', PIE_CHART_PALETTES.quotationShippedTo)}
-          </div>
-            <br />
-          {/* Quotations Table */}
-          <div className="bg-white p-4 rounded-lg shadow mb-8">
-            <h2 className="text-lg font-semibold text-cyan-700 mb-4">Recent Quotations</h2>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-950">
-                  <tr>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Number</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Billed From</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Quotation Details</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Date</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Amount</th>
-                    <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {currentQuotations.map((quotation) => (
-                    <tr key={quotation._id} className="hover:bg-cyan-50 even:bg-gray-50">
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">{quotation.quotationNumber}</td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
-                        <h1 className="text-sm text-gray-900">{quotation.billedFrom?.companyName}</h1>
-                        <h1 className="text-sm text-gray-500">{quotation.billedFrom?.companyType}</h1>
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
-                        <h1 className="text-sm font-medium text-gray-900">{quotation.quotationName}</h1>
-                        <h1 className="text-sm text-gray-500">{quotation.billedTo?.organizationName}</h1>
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
-                        {quotation.invoiceDate ? new Date(quotation.invoiceDate).toLocaleDateString() : 'N/A'}
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">
-                        ₹{quotation.grandTotal?.toFixed(2) || '0.00'}
-                      </td>
-                      <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500 text-center">
-                        <select
-                          value={quotation.status || 'draft'}
-                          onChange={e => handleQuotationStatusChange(quotation._id, e.target.value)}
-                          className="px-3 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                          disabled={updatingStatus}
-                        >
-                          <option value="draft">Draft</option>
-                          <option value="submitted">Submitted</option>
-                          <option value="accepted">Accepted</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {filteredQuotations.length === 0 && (
-              <div className="text-center py-4 text-gray-500">No quotations found for the selected filters.</div>
-            )}
-            {filteredQuotations.length > 0 && (
-              <Pagination
-                currentPage={currentQuotationPage}
-                totalPages={totalQuotationPages}
-                onPageChange={setCurrentQuotationPage}
-                itemsPerPage={quotationsPerPage}
-                totalItems={filteredQuotations.length}
-              />
-            )}
           </div>
         </div>
       </div>

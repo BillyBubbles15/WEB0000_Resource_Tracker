@@ -42,8 +42,8 @@ const projectSchema = new mongoose.Schema({
     Source: { type: String, required: true },
     FollowupDate: { type: Date, required: true },
     Probability: { type: String },
-    linkedQuotationNumber: { type: String },
-    linkedInvoiceNumber: { type: String },
+    linkedQuotationNumber: [{ type: String }],
+    linkedInvoiceNumber: [{ type: String }],
     lastWeeklyEmailSent: { type: Date },
     CreatedAt: { type: Date, default: Date.now },
     UpdatedAt: { type: Date, default: Date.now }
@@ -209,7 +209,7 @@ router.post('/project', verifyToken, async (req, res) => {
     try {
         const { ProjectIncharge, TypeService, AssignedGroup, QuotedValue, TotalExpenditure, ProjectName, 
                 LeadDate, ClientPhone, ProjectDescription, ClientContactName, ClientEmail, Status, 
-                Source, FollowupDate, Probability } = req.body;
+                Source, FollowupDate, Probability, linkedQuotationNumber, linkedInvoiceNumber } = req.body;
 
         // Enhanced validation
         if (!ProjectIncharge || !TypeService || !QuotedValue || !ProjectName || 
@@ -242,7 +242,13 @@ router.post('/project', verifyToken, async (req, res) => {
             Status,
             Source,
             FollowupDate: new Date(FollowupDate),
-            Probability
+            Probability,
+            linkedQuotationNumber: Array.isArray(linkedQuotationNumber) 
+                ? linkedQuotationNumber.filter(Boolean) 
+                : (linkedQuotationNumber ? [linkedQuotationNumber] : []),
+            linkedInvoiceNumber: Array.isArray(linkedInvoiceNumber) 
+                ? linkedInvoiceNumber.filter(Boolean) 
+                : (linkedInvoiceNumber ? [linkedInvoiceNumber] : [])
         });
 
         // Save with error handling
@@ -368,8 +374,12 @@ router.put('/project/:id', verifyToken, async (req, res) => {
             Source,
             FollowupDate: new Date(FollowupDate),
             Probability,
-            linkedQuotationNumber: linkedQuotationNumber || null,
-            linkedInvoiceNumber: linkedInvoiceNumber || null,
+            linkedQuotationNumber: Array.isArray(linkedQuotationNumber) 
+                ? linkedQuotationNumber.filter(Boolean) 
+                : (linkedQuotationNumber ? [linkedQuotationNumber] : []),
+            linkedInvoiceNumber: Array.isArray(linkedInvoiceNumber) 
+                ? linkedInvoiceNumber.filter(Boolean) 
+                : (linkedInvoiceNumber ? [linkedInvoiceNumber] : []),
             UpdatedAt: Date.now()
         };
 

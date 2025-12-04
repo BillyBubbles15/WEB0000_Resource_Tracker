@@ -6,7 +6,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAx
 import Select from 'react-select';
 
 import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
-import { MdSearch, MdEditSquare } from "react-icons/md";
+import { MdSearch, MdEditSquare, MdAdd } from "react-icons/md";
 import { FaTrash } from "react-icons/fa";
 
 import L1Layout from '../../Navbar/L1/L1Layout';
@@ -64,6 +64,7 @@ const L1PTDashboard = () => {
     const [quotations, setQuotations] = useState([]);
     const [invoices, setInvoices] = useState([]);
     const [showProb, setShowProb] = useState(false);
+    const [updatingStatusId, setUpdatingStatusId] = useState(null);
     
     const [formData, setFormData] = useState({
         ProjectIncharge: null,
@@ -81,8 +82,8 @@ const L1PTDashboard = () => {
         Source: null,
         FollowupDate: '',
         Probability: '',
-        linkedQuotationNumber: null,
-        linkedInvoiceNumber: null
+        linkedQuotationNumber: [],
+        linkedInvoiceNumber: []
     });
 
     const fetchInitialData = useCallback(async () => {
@@ -538,39 +539,45 @@ const L1PTDashboard = () => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleQuotationChange = (selectedQuotation) => {
+    const handleQuotationChange = (selectedQuotations) => {
         setFormData(prev => {
-            if (selectedQuotation) {
-                return {
-                    ...prev,
-                    linkedQuotationNumber: selectedQuotation,
-                    linkedInvoiceNumber: null,
-                    QuotedValue: selectedQuotation.grandTotal.toString()
-                };
-            } else {
-                return {
-                    ...prev,
-                    linkedQuotationNumber: null
-                };
-            }
+            const quotations = selectedQuotations || [];
+            // Calculate sum of all selected quotations
+            const totalValue = quotations.reduce((sum, quote) => {
+                return sum + (parseFloat(quote.grandTotal) || 0);
+            }, 0);
+            
+            // Also add invoice totals if any invoices are selected
+            const invoiceTotal = (prev.linkedInvoiceNumber || []).reduce((sum, inv) => {
+                return sum + (parseFloat(inv.grandTotal) || 0);
+            }, 0);
+            
+            return {
+                ...prev,
+                linkedQuotationNumber: quotations,
+                QuotedValue: (totalValue + invoiceTotal).toString()
+            };
         });
     };
 
-    const handleInvoiceChange = (selectedInvoice) => {
+    const handleInvoiceChange = (selectedInvoices) => {
         setFormData(prev => {
-            if (selectedInvoice) {
-                return {
-                    ...prev,
-                    linkedInvoiceNumber: selectedInvoice,
-                    linkedQuotationNumber: null,
-                    QuotedValue: selectedInvoice.grandTotal.toString()
-                };
-            } else {
-                return {
-                    ...prev,
-                    linkedInvoiceNumber: null
-                };
-            }
+            const invoices = selectedInvoices || [];
+            // Calculate sum of all selected invoices
+            const totalValue = invoices.reduce((sum, inv) => {
+                return sum + (parseFloat(inv.grandTotal) || 0);
+            }, 0);
+            
+            // Also add quotation totals if any quotations are selected
+            const quotationTotal = (prev.linkedQuotationNumber || []).reduce((sum, quote) => {
+                return sum + (parseFloat(quote.grandTotal) || 0);
+            }, 0);
+            
+            return {
+                ...prev,
+                linkedInvoiceNumber: invoices,
+                QuotedValue: (totalValue + quotationTotal).toString()
+            };
         });
     };
 
@@ -591,8 +598,8 @@ const L1PTDashboard = () => {
             Source: null,
             FollowupDate: '',
             Probability: '',
-            linkedQuotationNumber: null,
-            linkedInvoiceNumber: null
+            linkedQuotationNumber: [],
+            linkedInvoiceNumber: []
         });
         setShowProb(false);
         setEditingId(null);
@@ -630,12 +637,20 @@ const L1PTDashboard = () => {
 
         const source = sources.find(src => src.label === project.Source);
 
-        const linkedQuotation = project.linkedQuotationNumber 
-            ? quotations.find(q => q.value === project.linkedQuotationNumber)
-            : null;
-        const linkedInvoice = project.linkedInvoiceNumber 
-            ? invoices.find(i => i.value === project.linkedInvoiceNumber)
-            : null;
+        // Handle both array and single value for backward compatibility
+        const quotationNumbers = Array.isArray(project.linkedQuotationNumber) 
+            ? project.linkedQuotationNumber 
+            : (project.linkedQuotationNumber ? [project.linkedQuotationNumber] : []);
+        const invoiceNumbers = Array.isArray(project.linkedInvoiceNumber) 
+            ? project.linkedInvoiceNumber 
+            : (project.linkedInvoiceNumber ? [project.linkedInvoiceNumber] : []);
+        
+        const linkedQuotations = quotationNumbers
+            .map(qNum => quotations.find(q => q.value === qNum))
+            .filter(Boolean);
+        const linkedInvoices = invoiceNumbers
+            .map(iNum => invoices.find(i => i.value === iNum))
+            .filter(Boolean);
 
         setFormData({
             ProjectIncharge: incharge || null,
@@ -653,12 +668,38 @@ const L1PTDashboard = () => {
             Source: source || null,
             FollowupDate: formatDateForInput(project.FollowupDate),
             Probability: project.Status === 'Pending' ? project.Probability || '' : '',
-            linkedQuotationNumber: linkedQuotation || null,
-            linkedInvoiceNumber: linkedInvoice || null
+            linkedQuotationNumber: linkedQuotations,
+            linkedInvoiceNumber: linkedInvoices
         });
 
         setShowProb(project.Status === 'Pending');
         setShowModal(true);
+    };
+
+    const handleStatusUpdate = async (projectId, newStatus, currentProbability = '') => {
+        setUpdatingStatusId(projectId);
+        try {
+            const payload = {
+                Status: newStatus
+            };
+            
+            // Only include Probability if status is Pending
+            if (newStatus === 'Pending' && currentProbability) {
+                payload.Probability = currentProbability;
+            }
+            
+            await axios.patch(`${apiBaseUrl}/api/project/${projectId}/status`, payload, {
+                headers: { Authorization: `Bearer ${Token}` }
+            });
+            
+            await fetchInitialData();
+            enqueueSnackbar('Status updated successfully!', { variant: 'success' });
+        } catch (error) {
+            console.error('Status update error:', error);
+            enqueueSnackbar(error.response?.data?.message || 'Failed to update status!', { variant: 'error' });
+        } finally {
+            setUpdatingStatusId(null);
+        }
     };
 
     const handleDelete = async (projectId) => {
@@ -724,8 +765,24 @@ const L1PTDashboard = () => {
                 Source: formData.Source.label,
                 FollowupDate: formData.FollowupDate,
                 Probability: formData.Probability,
-                linkedQuotationNumber: formData.linkedQuotationNumber?.value || null,
-                linkedInvoiceNumber: formData.linkedInvoiceNumber?.value || null,
+                linkedQuotationNumber: Array.isArray(formData.linkedQuotationNumber)
+                    ? formData.linkedQuotationNumber.map(q => 
+                        typeof q === 'string' ? q : (q?.value || q)
+                      ).filter(Boolean)
+                    : (formData.linkedQuotationNumber 
+                        ? (typeof formData.linkedQuotationNumber === 'string' 
+                            ? [formData.linkedQuotationNumber] 
+                            : [(formData.linkedQuotationNumber.value || formData.linkedQuotationNumber)]) 
+                        : []),
+                linkedInvoiceNumber: Array.isArray(formData.linkedInvoiceNumber)
+                    ? formData.linkedInvoiceNumber.map(i => 
+                        typeof i === 'string' ? i : (i?.value || i)
+                      ).filter(Boolean)
+                    : (formData.linkedInvoiceNumber 
+                        ? (typeof formData.linkedInvoiceNumber === 'string' 
+                            ? [formData.linkedInvoiceNumber] 
+                            : [(formData.linkedInvoiceNumber.value || formData.linkedInvoiceNumber)]) 
+                        : []),
                 AssignedGroup: formData.AssignedGroup.map(member => ({
                     phone: member.phone,
                     email: member.email,
@@ -795,7 +852,7 @@ const L1PTDashboard = () => {
                     </div>
                     
                     <div className="w-full">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Vendor:</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Client:</label>
                         <Select options={availableSources} value={selectedSource} onChange={handleSourceChange} isClearable isSearchable placeholder="Select source..." className="react-select-container shadow-md" classNamePrefix="react-select" />
                     </div>
 
@@ -809,7 +866,16 @@ const L1PTDashboard = () => {
                 {/* Projects Table */}
                 <div className="bg-white shadow rounded-lg overflow-hidden p-4">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 space-y-4 md:space-y-0">
-                        <h1 className="text-2xl font-semibold">Project List</h1>
+                        <div className="flex items-center gap-3">
+                            <h1 className="text-2xl font-semibold">Project List</h1>
+                            <button
+                                onClick={() => navigate('/L1_PT_Projects')}
+                                className="flex items-center justify-center w-10 h-10 bg-blue-600 hover:bg-blue-800 text-white rounded-full shadow-md transition-colors duration-200"
+                                title="Add New Project"
+                            >
+                                <MdAdd size={24} />
+                            </button>
+                        </div>
 
                         <div className="flex flex-col space-y-2 md:space-y-0 md:flex-row md:items-center md:space-x-4 w-full md:w-auto">
                             <div className="relative">
@@ -817,9 +883,9 @@ const L1PTDashboard = () => {
                             <MdSearch className="absolute left-3 top-3 text-gray-400" size={18} />
                             </div>
 
-                            {/* Filter by vendor */}
+                            {/* Filter by Client */}
                             <div className="w-full md:w-48">
-                            <Select className="shadow-md" placeholder="Filter by vendor" options={sourceOptions} value={selectedSourceFilter} onChange={setSelectedSourceFilter} isClearable />
+                            <Select className="shadow-md" placeholder="Filter by Client" options={sourceOptions} value={selectedSourceFilter} onChange={setSelectedSourceFilter} isClearable />
                             </div>
 
                             {totalFilteredProjects > projectsPerPage && (
@@ -833,14 +899,14 @@ const L1PTDashboard = () => {
                     </div>
 
                     <hr /><hr /><br />
-                    <div className="overflow-x-auto max-h-[500px]">
+                    <div className="overflow-x-auto max-h-[800px]">
                         <table className='min-w-full bg-white border border-gray-200'>
                             <thead className='bg-gray-50 sticky top-0'>
                                 <tr>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Project Name</th>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Incharge</th>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Value</th>
-                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Vendor</th>
+                                    <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Client</th>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Status</th>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Init Date</th>
                                     <th className='px-4 py-3 text-xs whitespace-nowrap text-center bg-gray-950 font-medium text-gray-100 border border-gray-400 uppercase tracking-wider'>Creation Date</th>
@@ -858,27 +924,79 @@ const L1PTDashboard = () => {
                                         <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.ProjectIncharge?.name}</h1><h1 className='text-xs text-gray-500'>{project.ProjectIncharge?.phone || '-'}</h1></td>
                                         <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>
                                             <h1>{project.QuotedValue ? `₹${formatNumberWithCommas(project.QuotedValue)}` : '-'}</h1>
-                                            {project.linkedQuotationNumber && (
-                                                <h1 
-                                                    className='text-xs text-blue-600 hover:text-blue-800 hover:underline cursor-pointer mt-1'
-                                                    onClick={() => navigate(`/L1_BM_Quotations?search=${project.linkedQuotationNumber}`)}
-                                                    title="Click to view quotation"
+                                            {(() => {
+                                                const quotationNumbers = Array.isArray(project.linkedQuotationNumber) 
+                                                    ? project.linkedQuotationNumber 
+                                                    : (project.linkedQuotationNumber ? [project.linkedQuotationNumber] : []);
+                                                const invoiceNumbers = Array.isArray(project.linkedInvoiceNumber) 
+                                                    ? project.linkedInvoiceNumber 
+                                                    : (project.linkedInvoiceNumber ? [project.linkedInvoiceNumber] : []);
+                                                
+                                                return (
+                                                    <>
+                                                        {quotationNumbers.length > 0 && quotationNumbers.map((quoteNum, idx) => (
+                                                            <h1 
+                                                                key={`quote-${idx}`}
+                                                                className='text-xs text-blue-600 hover:text-blue-800 hover:underline cursor-pointer mt-1'
+                                                                onClick={() => navigate(`/L1_BM_Quotations?search=${quoteNum}`)}
+                                                                title="Click to view quotation"
+                                                            >
+                                                                Quote: {quoteNum}
+                                                            </h1>
+                                                        ))}
+                                                        {invoiceNumbers.length > 0 && invoiceNumbers.map((invNum, idx) => (
+                                                            <h1 
+                                                                key={`invoice-${idx}`}
+                                                                className='text-xs text-green-600 hover:text-green-800 hover:underline cursor-pointer mt-1'
+                                                                onClick={() => navigate(`/L1_BM_Invoices?search=${invNum}`)}
+                                                                title="Click to view invoice"
+                                                            >
+                                                                Invoice: {invNum}
+                                                            </h1>
+                                                        ))}
+                                                    </>
+                                                );
+                                            })()}
+                                        </td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>
+                                            <h1>{project.Source || '-'}</h1>
+                                            <h1 className='text-xs text-gray-500'>
+                                                {project.ClientContactName || '-'}
+                                                {project.ClientEmail && (
+                                                    <span className='ml-2 text-gray-600'>- {project.ClientEmail}</span>
+                                                )}
+                                            </h1>
+                                        </td>
+                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm'>
+                                            {updatingStatusId === (project._id || project.projectId) ? (
+                                                <div className="flex items-center justify-center">
+                                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                                                </div>
+                                            ) : (
+                                                <select
+                                                    value={project.Status || ''}
+                                                    onChange={(e) => handleStatusUpdate(project._id || project.projectId, e.target.value, project.Probability)}
+                                                    className={`px-2 py-1 text-xs font-semibold rounded-full border-0 outline-none cursor-pointer ${
+                                                        project.Status === 'Completed' 
+                                                            ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                                                            : project.Status === 'In-Progress' 
+                                                            ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' 
+                                                            : project.Status === 'Pending' 
+                                                            ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200' 
+                                                            : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                                    }`}
+                                                    onClick={(e) => e.stopPropagation()}
                                                 >
-                                                    Quote: {project.linkedQuotationNumber}
-                                                </h1>
+                                                    <option value="Pending">Pending</option>
+                                                    <option value="In-Progress">In-Progress</option>
+                                                    <option value="Completed">Completed</option>
+                                                    <option value="Recurring">Recurring</option>
+                                                </select>
                                             )}
-                                            {project.linkedInvoiceNumber && (
-                                                <h1 
-                                                    className='text-xs text-blue-600 hover:text-blue-800 hover:underline cursor-pointer mt-1'
-                                                    onClick={() => navigate(`/L1_BM_Invoices?search=${project.linkedInvoiceNumber}`)}
-                                                    title="Click to view invoice"
-                                                >
-                                                    Invoice: {project.linkedInvoiceNumber}
-                                                </h1>
+                                            {project.Probability && project.Status === 'Pending' && (
+                                                <span className='ml-1 text-xs text-gray-600'>({project.Probability})</span>
                                             )}
                                         </td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'><h1>{project.Source || '-'}</h1><h1 className='text-xs text-gray-500'>{project.ClientContactName || '-'}</h1></td>
-                                        <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm'><span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${project.Status === 'Completed' ? 'bg-green-100 text-green-800' : project.Status === 'In-Progress' ? 'bg-blue-100 text-blue-800' : project.Status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-800'}`}>{project.Status || '-'}{project.Probability && project.Status === 'Pending' && (<span className='ml-1'>({project.Probability})</span>)}</span></td>
                                         <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.LeadDate)}</td>
                                         <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-500'>{project.CreatedAt ? new Date(project.CreatedAt).toLocaleDateString('en-GB') : '-'}</td>
                                         <td className='px-4 py-1 border border-gray-400 whitespace-nowrap text-sm text-gray-900'>{formatDate(project.FollowupDate)}</td>
@@ -1120,7 +1238,7 @@ const L1PTDashboard = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Pie Chart - 1/3 */}
                     <div className="bg-white rounded-lg shadow p-2 col-span-1">
-                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Vendor Distribution</h2><hr className='mb-4'/>
+                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Client Distribution</h2><hr className='mb-4'/>
                         {sourceData.length > 0 ? (
                             <ResponsiveContainer width="100%" height={300}>
                                 <PieChart>
@@ -1228,22 +1346,22 @@ const L1PTDashboard = () => {
                                         <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="date" name="LeadDate" value={formData.LeadDate} onChange={handleChange} required />
                                     </div>
                                     <div className='mx-3 w-full'>
-                                        <label className='block mb-1'>Project Vendor:</label>
-                                        <Select className='border border-gray-400 rounded-md shadow-md' options={sources} value={formData.Source} onChange={(value) => handleSelectChange('Source', value)} placeholder="Select Vendor" isSearchable isLoading={isLoading} classNamePrefix="select" />
+                                        <label className='block mb-1'>Project Client:</label>
+                                        <Select className='border border-gray-400 rounded-md shadow-md' options={sources} value={formData.Source} onChange={(value) => handleSelectChange('Source', value)} placeholder="Select Client" isSearchable isLoading={isLoading} classNamePrefix="select" />
                                     </div>
                                 </div>
 
                                 <div className='flex justify-start w-full mb-4'>
                                     <div className='mx-4 w-1/3'>
-                                        <label className='block mb-1'>Vendor Contact Person Name:</label>
+                                        <label className='block mb-1'>Client Contact Person Name:</label>
                                         <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="ClientContactName" placeholder='Enter Name' value={formData.ClientContactName} onChange={handleChange} required />
                                     </div>
                                     <div className='mx-4 w-1/3'>
-                                        <label className='block mb-1'>Vendor Mobile Number:</label>
+                                        <label className='block mb-1'>Client Mobile Number:</label>
                                         <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="tel" name="ClientPhone" placeholder='Enter Mobile Number' minLength={10} maxLength={10} value={formData.ClientPhone} onChange={handleChange} required />
                                     </div>
                                     <div className='mx-4 w-1/3'>
-                                        <label className='block mb-1'>Vendor Email ID:</label>
+                                        <label className='block mb-1'>Client Email ID:</label>
                                         <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="email" name="ClientEmail" placeholder='Enter Email ID' value={formData.ClientEmail} onChange={handleChange} />
                                     </div>
                                 </div>
@@ -1267,29 +1385,31 @@ const L1PTDashboard = () => {
                                         </select>
                                     </div>
                                     <div className='mx-3 w-full'>
-                                        <label className='block mb-1'>Link Quotation:</label>
+                                        <label className='block mb-1'>Link Quotations:</label>
                                         <Select 
                                             className='border border-gray-400 rounded-md shadow-md' 
                                             options={quotations} 
                                             value={formData.linkedQuotationNumber} 
                                             onChange={handleQuotationChange} 
-                                            placeholder="Select Quotation*" 
+                                            placeholder="Select Quotations (Multiple)" 
                                             isSearchable 
                                             isClearable
+                                            isMulti
                                             isLoading={isLoading} 
                                             classNamePrefix="select" 
                                         />
                                     </div>
                                     <div className='mx-3 w-full'>
-                                        <label className='block mb-1'>Link Invoice:</label>
+                                        <label className='block mb-1'>Link Invoices:</label>
                                         <Select 
                                             className='border border-gray-400 rounded-md shadow-md' 
                                             options={invoices} 
                                             value={formData.linkedInvoiceNumber} 
                                             onChange={handleInvoiceChange} 
-                                            placeholder="Select Invoice*" 
+                                            placeholder="Select Invoices (Multiple)" 
                                             isSearchable 
                                             isClearable
+                                            isMulti
                                             isLoading={isLoading} 
                                             classNamePrefix="select" 
                                         />

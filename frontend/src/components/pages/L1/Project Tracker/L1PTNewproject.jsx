@@ -534,22 +534,22 @@ const L1PTNewproject = () => {
                             <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="date" name="LeadDate" value={formData.LeadDate} onChange={handleChange} required />
                         </div>
                         <div className='mx-3 w-full'>
-                            <label className='block mb-1'>Project Vendor:</label>
+                            <label className='block mb-1'>Client Name:</label>
                             <Select className='border border-gray-400 rounded-md shadow-md' options={sources} value={formData.Source} onChange={(value) => handleSelectChange('Source', value)} placeholder="Select Vendor" isSearchable isLoading={isLoading} classNamePrefix="select" />
                         </div>
                     </div>
 
                     <div className='flex justify-start w-full mb-4'>
                         <div className='mx-4 w-1/3'>
-                            <label className='block mb-1'>Vendor Contact Person Name:</label>
+                            <label className='block mb-1'>Client Contact Person Name:</label>
                             <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="text" name="ClientContactName" placeholder='Enter Name' value={formData.ClientContactName} onChange={handleChange} required />
                         </div>
                         <div className='mx-4 w-1/3'>
-                            <label className='block mb-1'>Vendor Mobile Number:</label>
+                            <label className='block mb-1'>Client Mobile Number:</label>
                             <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="tel" name="ClientPhone" placeholder='Enter Mobile Number' minLength={10} maxLength={10} value={formData.ClientPhone} onChange={handleChange} required />
                         </div>
                         <div className='mx-4 w-1/3'>
-                            <label className='block mb-1'>Vendor Email ID:</label>
+                            <label className='block mb-1'>Client Email ID:</label>
                             <input className='border w-full border-gray-400 rounded-md p-2 shadow-md outline-none' type="email" name="ClientEmail" placeholder='Enter Email ID' value={formData.ClientEmail} onChange={handleChange} />
                         </div>
                     </div>
