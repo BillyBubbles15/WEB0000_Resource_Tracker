@@ -6,24 +6,24 @@ const verifyToken = require('../../middleware/verifyToken');
 
 // Active Projects Schema
 const activeProjectSchema = new mongoose.Schema({
-    projectName: { 
-        type: String, 
+    projectName: {
+        type: String,
         required: true,
         unique: true,
         trim: true
     },
-    isActive: { 
-        type: Number, 
+    isActive: {
+        type: Number,
         default: 1,
         enum: [0, 1]
     },
-    createdAt: { 
-        type: Date, 
-        default: Date.now 
+    createdAt: {
+        type: Date,
+        default: Date.now
     },
-    updatedAt: { 
-        type: Date, 
-        default: Date.now 
+    updatedAt: {
+        type: Date,
+        default: Date.now
     }
 }, {
     timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
@@ -31,7 +31,7 @@ const activeProjectSchema = new mongoose.Schema({
 });
 
 // Middleware to update updatedAt before saving
-activeProjectSchema.pre('save', function(next) {
+activeProjectSchema.pre('save', function (next) {
     this.updatedAt = Date.now();
     next();
 });
@@ -53,16 +53,16 @@ router.get('/active-projects', verifyToken, async (req, res) => {
 router.post('/active-projects', verifyToken, async (req, res) => {
     try {
         const { projectName } = req.body;
-        
+
         if (!projectName || projectName.trim() === '') {
             return res.status(400).json({ error: 'Project name is required' });
         }
 
         // Check if project already exists
-        const existingProject = await ActiveProject.findOne({ 
-            projectName: projectName.trim() 
+        const existingProject = await ActiveProject.findOne({
+            projectName: projectName.trim()
         });
-        
+
         if (existingProject) {
             return res.status(400).json({ error: 'Project with this name already exists' });
         }
@@ -111,9 +111,9 @@ router.put('/active-projects/:id', verifyToken, async (req, res) => {
 router.delete('/active-projects/:id', verifyToken, async (req, res) => {
     try {
         const { id } = req.params;
-        
+
         const project = await ActiveProject.findByIdAndDelete(id);
-        
+
         if (!project) {
             return res.status(404).json({ error: 'Project not found' });
         }

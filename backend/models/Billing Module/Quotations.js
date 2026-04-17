@@ -67,6 +67,7 @@ const quotationSchema = new mongoose.Schema({
   // Totals
 
   applyTax: String,
+  taxType: { type: String, enum: ['CGST_SGST', 'IGST'], default: 'CGST_SGST' },
   totalAmount: { type: Number, required: true },
   taxAmount: { type: Number, required: true },
   grandTotal: { type: Number, required: true },

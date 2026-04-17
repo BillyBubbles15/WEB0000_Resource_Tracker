@@ -399,14 +399,21 @@ function generateHTML(data) {
             
             <div class="tax-breakdown">
               <div style="font-weight: bold; margin-bottom: 5px;">GST Breakdown:</div>
-              <div class="totals-row">
-                <div>CGST @ 9%:</div>
-                <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
-              </div>
-              <div class="totals-row">
-                <div>SGST @ 9%:</div>
-                <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
-              </div>
+              ${data.taxType === 'IGST' ? `
+                <div class="totals-row">
+                  <div>IGST @ 18%:</div>
+                  <div>₹${formatCurrency(data.taxAmount).replace('₹ ', '')}</div>
+                </div>
+              ` : `
+                <div class="totals-row">
+                  <div>CGST @ 9%:</div>
+                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+                </div>
+                <div class="totals-row">
+                  <div>SGST @ 9%:</div>
+                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+                </div>
+              `}
               <div class="totals-row">
                 <div>Total Tax:</div>
                 <div>₹${formatCurrency(data.taxAmount).replace('₹ ', '')}</div>

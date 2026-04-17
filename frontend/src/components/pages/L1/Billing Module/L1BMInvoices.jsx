@@ -30,6 +30,14 @@ const L1BMInvoices = () => {
         }
         return true; // Default to true
     });
+    const [taxType, setTaxType] = useState(() => {
+        const savedQuotation = localStorage.getItem('invoiceFromQuotation');
+        if (savedQuotation) {
+            const quotation = JSON.parse(savedQuotation);
+            return quotation.taxType || 'CGST_SGST';
+        }
+        return 'CGST_SGST';
+    });
 
     const [invoices, setInvoices] = useState([]);
     const [loadingInvoices, setLoadingInvoices] = useState(true);
@@ -100,7 +108,7 @@ const L1BMInvoices = () => {
                 setLoading(false);
             }
         };
-        
+
         const fetchCompanies = async () => {
             try {
                 setLoading(true);
@@ -125,37 +133,37 @@ const L1BMInvoices = () => {
 
     // After companies and sources are loaded, set selected billing info from localStorage quotation
     useEffect(() => {
-      const savedQuotation = localStorage.getItem('invoiceFromQuotation');
-      if (savedQuotation && companies.length > 0 && sources.length > 0) {
-        const quotation = JSON.parse(savedQuotation);
+        const savedQuotation = localStorage.getItem('invoiceFromQuotation');
+        if (savedQuotation && companies.length > 0 && sources.length > 0) {
+            const quotation = JSON.parse(savedQuotation);
 
-        // Set selected billed from company
-        if (quotation.billedFrom) {
-          const billedFromCompany = companies.find(
-            c => c.companyName === quotation.billedFrom.companyName
-          );
-          setSelectedBilledFrom(billedFromCompany || null);
-          setBilledFrom(billedFromCompany || null);
-        }
+            // Set selected billed from company
+            if (quotation.billedFrom) {
+                const billedFromCompany = companies.find(
+                    c => c.companyName === quotation.billedFrom.companyName
+                );
+                setSelectedBilledFrom(billedFromCompany || null);
+                setBilledFrom(billedFromCompany || null);
+            }
 
-        // Set selected billed to organization
-        if (quotation.billedTo) {
-          const billedToOrg = sources.find(
-            s => s.newSource === quotation.billedTo.organizationName
-          );
-          setSelectedBilledTo(billedToOrg || null);
-          setBilledTo(quotation.billedTo);
-        }
+            // Set selected billed to organization
+            if (quotation.billedTo) {
+                const billedToOrg = sources.find(
+                    s => s.newSource === quotation.billedTo.organizationName
+                );
+                setSelectedBilledTo(billedToOrg || null);
+                setBilledTo(quotation.billedTo);
+            }
 
-        // Set selected shipped to organization
-        if (quotation.shippedTo) {
-          const shippedToOrg = sources.find(
-            s => s.newSource === quotation.shippedTo.organizationName
-          );
-          setSelectedShippedTo(shippedToOrg || null);
-          setShippedTo(quotation.shippedTo);
+            // Set selected shipped to organization
+            if (quotation.shippedTo) {
+                const shippedToOrg = sources.find(
+                    s => s.newSource === quotation.shippedTo.organizationName
+                );
+                setSelectedShippedTo(shippedToOrg || null);
+                setShippedTo(quotation.shippedTo);
+            }
         }
-      }
     }, [companies, sources]);
 
     const handleBilledFromChange = (e) => {
@@ -296,6 +304,9 @@ const L1BMInvoices = () => {
     // Calculate totals
     const totalAmount = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
     const taxAmount = applyTax ? totalAmount * 0.18 : 0;
+    const cgstAmount = taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
+    const sgstAmount = taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
+    const igstAmount = taxType === 'IGST' ? taxAmount : 0;
     const grandTotal = totalAmount + taxAmount;
 
     // Loading component
@@ -316,21 +327,21 @@ const L1BMInvoices = () => {
 
     // Handle table row changes
     const handleRowChange = (id, field, value) => {
-        setRows(prevRows => 
+        setRows(prevRows =>
             prevRows.map(row => {
                 if (row.id === id) {
                     const updatedRow = {
                         ...row,
                         [field]: value
                     };
-                    
+
                     // Calculate amount if quantity or rate changes
                     if (field === 'quantity' || field === 'rate') {
                         const quantity = parseFloat(updatedRow.quantity) || 0;
                         const rate = parseFloat(updatedRow.rate) || 0;
                         updatedRow.amount = quantity * rate;
                     }
-                    
+
                     return updatedRow;
                 }
                 return row;
@@ -371,9 +382,9 @@ const L1BMInvoices = () => {
     const numberToWords = (num) => {
         const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
         const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen',
-                       'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+            'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
         const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-      
+
         const convertBelowThousand = (n) => {
             let str = '';
             if (n >= 100) {
@@ -391,11 +402,11 @@ const L1BMInvoices = () => {
             }
             return str;
         };
-      
+
         if (isNaN(num)) return 'Invalid number';
-      
+
         if (num === 0) return 'Zero Only';
-      
+
         const crore = Math.floor(num / 10000000);
         num %= 10000000;
         const lakh = Math.floor(num / 100000);
@@ -403,13 +414,13 @@ const L1BMInvoices = () => {
         const thousand = Math.floor(num / 1000);
         num %= 1000;
         const hundredPart = num;
-      
+
         let words = '';
         if (crore > 0) words += convertBelowThousand(crore) + ' Crore ';
         if (lakh > 0) words += convertBelowThousand(lakh) + ' Lakh ';
         if (thousand > 0) words += convertBelowThousand(thousand) + ' Thousand ';
         if (hundredPart > 0) words += convertBelowThousand(hundredPart) + ' ';
-      
+
         return words.trim() + ' Only';
     };
 
@@ -417,33 +428,33 @@ const L1BMInvoices = () => {
     const submitInvoice = async () => {
         try {
             setLoading(true);
-            
+
             // Validate required fields
             if (!formData.invoiceName) {
                 enqueueSnackbar('Invoice Name is required', { variant: 'error' });
                 return;
             }
-            
+
             if (!formData.invoiceNumber) {
                 enqueueSnackbar('Invoice Number is required', { variant: 'error' });
                 return;
             }
-            
+
             if (!formData.invoiceDate) {
                 enqueueSnackbar('Invoice Date is required', { variant: 'error' });
                 return;
             }
-            
+
             if (!billedFrom) {
                 enqueueSnackbar('Billed From information is missing', { variant: 'error' });
                 return;
             }
-            
+
             if (!billedTo) {
                 enqueueSnackbar('Billed To information is missing', { variant: 'error' });
                 return;
             }
-            
+
             // Validate rows
             for (let i = 0; i < rows.length; i++) {
                 const row = rows[i];
@@ -460,7 +471,7 @@ const L1BMInvoices = () => {
                     return;
                 }
             }
-            
+
             // Prepare data for submission
             const submissionData = {
                 // Company Details (Billed From)
@@ -482,7 +493,7 @@ const L1BMInvoices = () => {
                     signatoryImage: billedFrom.signatoryImage,
                     stampImage: billedFrom.stampImage
                 },
-                
+
                 // Billed To Details
                 billedTo: {
                     organizationName: billedTo.organizationName,
@@ -492,7 +503,7 @@ const L1BMInvoices = () => {
                     gstin: billedTo.gstin,
                     documentType: billedTo.documentType
                 },
-                
+
                 // Shipped To Details (if exists)
                 shippedTo: shippedTo ? {
                     organizationName: shippedTo.organizationName,
@@ -502,7 +513,7 @@ const L1BMInvoices = () => {
                     gstin: shippedTo.gstin,
                     documentType: shippedTo.documentType
                 } : null,
-                
+
                 // Invoice Details
                 invoiceName: formData.invoiceName,
                 invoiceNumber: formData.invoiceNumber,
@@ -513,14 +524,14 @@ const L1BMInvoices = () => {
                 termsAndConditions: formData.termsAndConditions,
                 paymentInstructions: formData.paymentInstructions,
                 referenceNumber: formData.referenceNumber,
-                
+
                 // Shipping Details
                 challanNo: formData.challanNo,
                 challanDate: formData.challanDate,
                 vehicleNumber: formData.vehicleNumber,
                 transporterName: formData.transporterName,
                 ewayBillNo: formData.ewayBillNo,
-                
+
                 // Items
                 items: rows.map(row => ({
                     description: row.description,
@@ -531,9 +542,10 @@ const L1BMInvoices = () => {
                     rate: parseFloat(row.rate),
                     amount: parseFloat(row.amount)
                 })),
-                
+
                 // Totals
-                applyTax: applyTax ? 'yes' : 'no', 
+                applyTax: applyTax ? 'yes' : 'no',
+                taxType: taxType,
                 totalAmount: totalAmount,
                 taxAmount: taxAmount,
                 grandTotal: grandTotal,
@@ -562,11 +574,11 @@ const L1BMInvoices = () => {
 
             if (response.status === 201 || response.status === 200) {
                 enqueueSnackbar(`Invoice ${editMode ? 'updated' : 'created'} successfully!`, { variant: 'success' });
-                
+
                 // Refresh invoices list and reset to page 1
                 await fetchInvoices();
                 setCurrentPage(1);
-                
+
                 // Generate and download PDF
                 try {
                     const pdfResponse = await axios.get(`${apiBaseUrl}/api/invoice/pdf/${response.data._id}`, {
@@ -586,12 +598,12 @@ const L1BMInvoices = () => {
 
                     // Clear localStorage after successful submission
                     localStorage.removeItem('invoiceFromQuotation');
-                    
+
                     // Reset form
                     resetForm();
                 } catch (pdfError) {
                     console.error('PDF download error:', pdfError);
-                    enqueueSnackbar(`Invoice ${editMode ? 'updated' : 'created'} but PDF download failed`, { variant: 'warning'});
+                    enqueueSnackbar(`Invoice ${editMode ? 'updated' : 'created'} but PDF download failed`, { variant: 'warning' });
                 }
             } else {
                 enqueueSnackbar(`Failed to ${editMode ? 'update' : 'create'} invoice`, { variant: 'error' });
@@ -631,7 +643,7 @@ const L1BMInvoices = () => {
             ewayBillNo: '',
             status: 'draft',
         });
-        
+
         setRows([{
             id: 1,
             description: '',
@@ -642,13 +654,14 @@ const L1BMInvoices = () => {
             rate: '',
             amount: 0
         }]);
-        
+
         setBilledFrom(null);
         setBilledTo(null);
         setShippedTo(null);
         setSelectedBilledFrom(null);
         setSelectedBilledTo(null);
         setSelectedShippedTo(null);
+        setTaxType('CGST_SGST');
         setEditMode(false);
         setEditInvoiceId(null);
         localStorage.removeItem('invoiceFromQuotation');
@@ -666,7 +679,7 @@ const L1BMInvoices = () => {
         if (dateFilter !== 'all') {
             const now = new Date();
             let filterStartDate = new Date();
-            switch(dateFilter) {
+            switch (dateFilter) {
                 case '1month':
                     filterStartDate.setMonth(now.getMonth() - 1);
                     break;
@@ -793,26 +806,27 @@ const L1BMInvoices = () => {
             rate: item.rate.toString(),
             amount: item.amount
         })));
-        
+
         // Set billing information for editing
         setBilledFrom(invoice.billedFrom);
         setBilledTo(invoice.billedTo);
         setShippedTo(invoice.shippedTo);
-        
+        setTaxType(invoice.taxType || 'CGST_SGST');
+
         // Find and set the selected companies/organizations for dropdowns
         const billedFromCompany = companies.find(c => c.companyName === invoice.billedFrom.companyName);
         setSelectedBilledFrom(billedFromCompany);
-        
+
         const billedToOrg = sources.find(s => s.newSource === invoice.billedTo.organizationName);
         setSelectedBilledTo(billedToOrg);
-        
+
         if (invoice.shippedTo) {
             const shippedToOrg = sources.find(s => s.newSource === invoice.shippedTo.organizationName);
             setSelectedShippedTo(shippedToOrg);
         } else {
             setSelectedShippedTo(null);
         }
-        
+
         setApplyTax(invoice.applyTax === 'yes');
         setEditInvoiceId(invoice._id);
     };
@@ -849,7 +863,7 @@ const L1BMInvoices = () => {
                     <p className='mt-2 opacity-90'>Create, view, edit, and manage your invoices here</p>
                 </div>
                 {loading && <LoadingSpinner />}
-                
+
                 {/* Main Form Container */}
                 <div>
                     {/* Form Content */}
@@ -864,86 +878,86 @@ const L1BMInvoices = () => {
                             <div className="grid grid-cols-3 gap-6 mb-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Name *</label>
-                                    <input 
-                                        type="text" 
-                                        name="invoiceName" 
-                                        value={formData.invoiceName} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="e.g. Annual Maintenance Contract" 
-                                        required 
+                                    <input
+                                        type="text"
+                                        name="invoiceName"
+                                        value={formData.invoiceName}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="e.g. Annual Maintenance Contract"
+                                        required
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Number *</label>
-                                    <input 
-                                        type="text" 
-                                        name="invoiceNumber" 
-                                        value={formData.invoiceNumber} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="e.g. INV-2023-001" 
-                                        required 
+                                    <input
+                                        type="text"
+                                        name="invoiceNumber"
+                                        value={formData.invoiceNumber}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="e.g. INV-2023-001"
+                                        required
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Date *</label>
-                                    <input 
-                                        type="date" 
-                                        name="invoiceDate" 
-                                        value={formData.invoiceDate} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        required 
+                                    <input
+                                        type="date"
+                                        name="invoiceDate"
+                                        value={formData.invoiceDate}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        required
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">P.O. Date</label>
-                                    <input 
-                                        type="date" 
-                                        name="poDate" 
-                                        value={formData.poDate} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                                    <input
+                                        type="date"
+                                        name="poDate"
+                                        value={formData.poDate}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">P.O. Number</label>
-                                    <input 
-                                        type="text" 
-                                        name="poNumber" 
-                                        value={formData.poNumber} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="Purchase order number" 
+                                    <input
+                                        type="text"
+                                        name="poNumber"
+                                        value={formData.poNumber}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="Purchase order number"
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Vendor Code</label>
-                                    <input 
-                                        type="text" 
-                                        name="vendorCode" 
-                                        value={formData.vendorCode} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="Vendor code" 
+                                    <input
+                                        type="text"
+                                        name="vendorCode"
+                                        value={formData.vendorCode}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="Vendor code"
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Reference Number</label>
-                                    <input 
-                                        type="text" 
-                                        name="referenceNumber" 
-                                        value={formData.referenceNumber} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="Reference number (if any)" 
+                                    <input
+                                        type="text"
+                                        name="referenceNumber"
+                                        value={formData.referenceNumber}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="Reference number (if any)"
                                     />
                                 </div>
                                 {/* Status Dropdown (only in edit mode) */}
@@ -964,7 +978,7 @@ const L1BMInvoices = () => {
                                 )}
                             </div>
                         </div>
-                        
+
                         {/* Section 1.1: Shipping Details */}
                         <div className="mb-8 bg-white p-4 rounded-md shadow-md">
                             <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center">
@@ -977,74 +991,74 @@ const L1BMInvoices = () => {
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Challan No</label>
                                     <input type="text" name="challanNo" value={formData.challanNo} onChange={handleFormChange} className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="Challan number" />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Challan Date</label>
                                     <input type="date" name="challanDate" value={formData.challanDate} onChange={handleFormChange} className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Number</label>
-                                    <input 
-                                        type="text" 
-                                        name="vehicleNumber" 
-                                        value={formData.vehicleNumber} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="Vehicle registration number" 
+                                    <input
+                                        type="text"
+                                        name="vehicleNumber"
+                                        value={formData.vehicleNumber}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="Vehicle registration number"
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Transporter Name</label>
-                                    <input 
-                                        type="text" 
-                                        name="transporterName" 
-                                        value={formData.transporterName} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="Transporter company name" 
+                                    <input
+                                        type="text"
+                                        name="transporterName"
+                                        value={formData.transporterName}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="Transporter company name"
                                     />
                                 </div>
-                                
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">E-Way Bill No</label>
-                                    <input 
-                                        type="text" 
-                                        name="ewayBillNo" 
-                                        value={formData.ewayBillNo} 
-                                        onChange={handleFormChange} 
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
-                                        placeholder="E-way bill number" 
+                                    <input
+                                        type="text"
+                                        name="ewayBillNo"
+                                        value={formData.ewayBillNo}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="E-way bill number"
                                     />
                                 </div>
                             </div>
                         </div>
-                        
+
                         {/* Section 2: Billing Information */}
                         <div className="mb-8 bg-white p-4 rounded-md shadow-md">
                             <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center"><span className="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center mr-2 text-sm">2</span>Billing Information</h2>
                             <hr /><br />
-                            
+
                             <div className="flex flex-col lg:flex-row gap-6">
                                 {/* Billed From */}
                                 <div className="flex-1">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Billed From Company *</label>
                                         <select className="w-full px-4 py-2 border border-gray-300 outline-none rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                                        onChange={handleBilledFromChange}
-                                        value={selectedBilledFrom?.companyName || ''}>
-                                        <option value="" disabled>Select Company</option>
-                                        {companies.length > 0 ? (
-                                            companies.map((company) => (
-                                            <option key={company._id} value={company.companyName}>
-                                                {company.companyName}
-                                            </option>
-                                            ))
-                                        ) : (
-                                            <option value="" disabled>No companies available</option>
-                                        )}
-                                        <option value="add_company" className="text-blue-600 font-medium">+ Change Company Details</option>
+                                            onChange={handleBilledFromChange}
+                                            value={selectedBilledFrom?.companyName || ''}>
+                                            <option value="" disabled>Select Company</option>
+                                            {companies.length > 0 ? (
+                                                companies.map((company) => (
+                                                    <option key={company._id} value={company.companyName}>
+                                                        {company.companyName}
+                                                    </option>
+                                                ))
+                                            ) : (
+                                                <option value="" disabled>No companies available</option>
+                                            )}
+                                            <option value="add_company" className="text-blue-600 font-medium">+ Change Company Details</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1054,19 +1068,19 @@ const L1BMInvoices = () => {
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Billed To *</label>
                                         <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all mb-3"
-                                        onChange={handleBilledToChange}
-                                        value={selectedBilledTo?.newSource || ''}>
-                                        <option value="" disabled>Select Organisation</option>
-                                        {sources.length > 0 ? (
-                                            sources.map((source) => (
-                                            <option key={source._id} value={source.newSource}>
-                                                {source.newSource}
-                                            </option>
-                                            ))
-                                        ) : (
-                                            <option value="" disabled>No organisations available</option>
-                                        )}
-                                        <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
+                                            onChange={handleBilledToChange}
+                                            value={selectedBilledTo?.newSource || ''}>
+                                            <option value="" disabled>Select Organisation</option>
+                                            {sources.length > 0 ? (
+                                                sources.map((source) => (
+                                                    <option key={source._id} value={source.newSource}>
+                                                        {source.newSource}
+                                                    </option>
+                                                ))
+                                            ) : (
+                                                <option value="" disabled>No organisations available</option>
+                                            )}
+                                            <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1075,23 +1089,23 @@ const L1BMInvoices = () => {
                                 <div className="flex-1">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Shipped To</label>
-                                        <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all mb-3"onChange={handleShippedToChange}value={selectedShippedTo?.newSource || ''}>
-                                        <option value="" disabled>Select Organisation</option>
-                                        {sources.length > 0 ? (
-                                            sources.map((source) => (
-                                            <option key={source._id} value={source.newSource}>
-                                                {source.newSource}
-                                            </option>
-                                            ))
-                                        ) : (
-                                            <option value="" disabled>No organisations available</option>
-                                        )}
-                                        <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
+                                        <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all mb-3" onChange={handleShippedToChange} value={selectedShippedTo?.newSource || ''}>
+                                            <option value="" disabled>Select Organisation</option>
+                                            {sources.length > 0 ? (
+                                                sources.map((source) => (
+                                                    <option key={source._id} value={source.newSource}>
+                                                        {source.newSource}
+                                                    </option>
+                                                ))
+                                            ) : (
+                                                <option value="" disabled>No organisations available</option>
+                                            )}
+                                            <option value="add_organisation" className="text-blue-600 font-medium">+ Add New Organisation</option>
                                         </select>
                                     </div>
                                 </div>
                             </div>
-                            
+
                             {/* Show details of selected dropdowns */}
                             {(selectedBilledFrom || selectedBilledTo || selectedShippedTo) && (
                                 <div className="grid grid-cols-3 gap-6 mt-6">
@@ -1143,7 +1157,7 @@ const L1BMInvoices = () => {
                                 </div>
                             )}
                         </div>
-                        
+
                         {/* Section 3: Items */}
                         <div className="mb-8 p-4 bg-white shadow-md rounded-md">
                             <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center">
@@ -1170,26 +1184,26 @@ const L1BMInvoices = () => {
                                         {rows.map((row, index) => (
                                             <tr key={row.id} className="hover:bg-gray-50">
                                                 <td className="px-1 py-1 whitespace-nowrap text-sm text-gray-500 text-center">{index + 1}</td>
-                                                <td className="px-1 py-1"><textarea value={row.description} onChange={(e) => handleRowChange(row.id, 'description', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" rows={1}placeholder="Item description"required/></td>
-                                                <td className="px-1 py-1"><input type="text" value={row.itemNumber} onChange={(e) => handleRowChange(row.id, 'itemNumber', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Item #"/></td>
-                                                <td className="px-1 py-1"><input type="text" value={row.hsnSacCode} onChange={(e) => handleRowChange(row.id, 'hsnSacCode', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Code"/></td>
-                                                <td className="px-1 py-1"><input type="number" value={row.quantity} onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" min="0" placeholder='Qty' step="0.01"required/></td><td className="px-1 py-1"><input type="text" value={row.unit} onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Unit"/></td>
-                                                <td className="px-1 py-1"><input type="number" value={row.rate} onChange={(e) => handleRowChange(row.id, 'rate', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" min="0" placeholder='Rate' step="0.01"required/></td>
+                                                <td className="px-1 py-1"><textarea value={row.description} onChange={(e) => handleRowChange(row.id, 'description', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" rows={1} placeholder="Item description" required /></td>
+                                                <td className="px-1 py-1"><input type="text" value={row.itemNumber} onChange={(e) => handleRowChange(row.id, 'itemNumber', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Item #" /></td>
+                                                <td className="px-1 py-1"><input type="text" value={row.hsnSacCode} onChange={(e) => handleRowChange(row.id, 'hsnSacCode', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Code" /></td>
+                                                <td className="px-1 py-1"><input type="number" value={row.quantity} onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" min="0" placeholder='Qty' step="0.01" required /></td><td className="px-1 py-1"><input type="text" value={row.unit} onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" placeholder="Unit" /></td>
+                                                <td className="px-1 py-1"><input type="number" value={row.rate} onChange={(e) => handleRowChange(row.id, 'rate', e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent text-sm" min="0" placeholder='Rate' step="0.01" required /></td>
                                                 <td className="px-1 py-1 whitespace-nowrap text-sm text-gray-500 text-right">₹{row.amount.toFixed(2)}</td>
                                                 <td className="px-1 py-1 whitespace-nowrap text-center text-sm font-medium">
-                                                    <button onClick={() => removeRow(row.id)} disabled={rows.length <= 1}className="text-red-500 hover:text-red-700 disabled:opacity-30"title="Remove row"><FiX size={18} /></button>
+                                                    <button onClick={() => removeRow(row.id)} disabled={rows.length <= 1} className="text-red-500 hover:text-red-700 disabled:opacity-30" title="Remove row"><FiX size={18} /></button>
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             </div>
-                            
+
                             <div className="mt-3">
-                                <button onClick={addRow}className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"><FiPlus className="mr-1" /> Add Item</button>
+                                <button onClick={addRow} className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"><FiPlus className="mr-1" /> Add Item</button>
                             </div>
                         </div>
-                        
+
                         {/* Section 4: Summary */}
                         <div className="bg-white shadow-md p-4 rounded-md">
                             <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center">
@@ -1199,20 +1213,20 @@ const L1BMInvoices = () => {
                                 {/* Terms & Conditions */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Terms & Conditions</label>
-                                    <textarea name="termsAndConditions" value={formData.termsAndConditions} onChange={handleFormChange} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-32" placeholder="Payment terms, delivery terms, etc."/>
-                                    
+                                    <textarea name="termsAndConditions" value={formData.termsAndConditions} onChange={handleFormChange} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-32" placeholder="Payment terms, delivery terms, etc." />
+
                                     <div className="mt-4">
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Payment Instructions</label>
-                                        <textarea name="paymentInstructions" value={formData.paymentInstructions} onChange={handleFormChange} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-20" placeholder="Bank transfer details, payment methods, etc."/>
+                                        <textarea name="paymentInstructions" value={formData.paymentInstructions} onChange={handleFormChange} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent h-20" placeholder="Bank transfer details, payment methods, etc." />
                                     </div>
-                                    
+
                                     {/* Amount in Words */}
                                     <div className="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
                                         <p className="text-sm font-medium text-gray-700 mb-1">Amount in Words</p>
                                         <p className="text-sm text-gray-600">{numberToWords(Math.round(grandTotal))}</p>
                                     </div>
                                 </div>
-                                
+
                                 {/* Totals */}
                                 <div className='mb-4'>
                                     <div className="mb-4">
@@ -1222,6 +1236,15 @@ const L1BMInvoices = () => {
                                             <option value="no">No</option>
                                         </select>
                                     </div>
+                                    {applyTax && (
+                                        <div className="mb-4">
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Tax Type</label>
+                                            <select value={taxType} onChange={(e) => setTaxType(e.target.value)} className="block w-full text-sm border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" >
+                                                <option value="CGST_SGST">9% CGST + 9% SGST</option>
+                                                <option value="IGST">Direct 18% IGST</option>
+                                            </select>
+                                        </div>
+                                    )}
                                     <div className="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
                                         <div className="px-4 py-3 bg-gray-100 border-b border-gray-200">
                                             <h3 className="text-sm font-medium text-gray-700">Summary</h3>
@@ -1232,10 +1255,25 @@ const L1BMInvoices = () => {
                                                 <span className="text-sm font-medium">₹{totalAmount.toFixed(2)}</span>
                                             </div>
                                             {applyTax && (
-                                                <div className="flex justify-between py-2 border-b border-gray-200">
-                                                    <span className="text-sm text-gray-600">Tax (18%)</span>
-                                                    <span className="text-sm font-medium">₹{taxAmount.toFixed(2)}</span>
-                                                </div>
+                                                <>
+                                                    {taxType === 'CGST_SGST' ? (
+                                                        <>
+                                                            <div className="flex justify-between py-2 border-b border-gray-200">
+                                                                <span className="text-sm text-gray-600">CGST (9%)</span>
+                                                                <span className="text-sm font-medium">₹{cgstAmount.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between py-2 border-b border-gray-200">
+                                                                <span className="text-sm text-gray-600">SGST (9%)</span>
+                                                                <span className="text-sm font-medium">₹{sgstAmount.toFixed(2)}</span>
+                                                            </div>
+                                                        </>
+                                                    ) : (
+                                                        <div className="flex justify-between py-2 border-b border-gray-200">
+                                                            <span className="text-sm text-gray-600">IGST (18%)</span>
+                                                            <span className="text-sm font-medium">₹{igstAmount.toFixed(2)}</span>
+                                                        </div>
+                                                    )}
+                                                </>
                                             )}
                                             <div className="flex justify-between py-3">
                                                 <span className="text-base font-semibold">Total</span>
@@ -1243,7 +1281,7 @@ const L1BMInvoices = () => {
                                             </div>
                                         </div>
                                     </div>
-                                    
+
                                     {/* Bank Details */}
                                     {billedFrom && (
                                         <div className="mt-4 bg-gray-50 rounded-lg border border-gray-200 p-4">
@@ -1258,11 +1296,11 @@ const L1BMInvoices = () => {
                                     )}
                                 </div>
                             </div>
-                                
+
                             {/* Form Actions */}
                             <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
                                 <button onClick={editMode ? cancelEdit : resetForm} className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-pink-600 hover:bg-pink-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500">{editMode ? 'Cancel Edit' : 'Reset'}</button>
-                                <button onClick={submitInvoice}className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">{editMode ? 'Update Invoice' : 'Create Invoice'}</button>
+                                <button onClick={submitInvoice} className="px-4 py-2 border border-transparent rounded-sm shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">{editMode ? 'Update Invoice' : 'Create Invoice'}</button>
                             </div>
                         </div>
                     </div>
@@ -1277,9 +1315,9 @@ const L1BMInvoices = () => {
                             <button onClick={() => setShowFilters(!showFilters)} className="flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" >Filters</button>
                             {filteredInvoices.length > itemsPerPage && (
                                 <div className="flex items-center space-x-2">
-                                    <button onClick={() => paginate(Math.max(1, currentPage - 1))} disabled={currentPage === 1} className={`px-3 py-2 rounded-sm ${ currentPage === 1 ? 'bg-blue-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-gray-100 hover:bg-blue-800' }`}>Prev</button>
+                                    <button onClick={() => paginate(Math.max(1, currentPage - 1))} disabled={currentPage === 1} className={`px-3 py-2 rounded-sm ${currentPage === 1 ? 'bg-blue-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-gray-100 hover:bg-blue-800'}`}>Prev</button>
                                     <span className="px-3 py-1 bg-gray-300 text-gray-950 rounded-sm shadow-sm">{currentPage} / {totalPages}</span>
-                                    <button onClick={() => paginate(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages} className={`px-3 py-2 rounded-sm ${ currentPage === totalPages ? 'bg-blue-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-gray-100 hover:bg-blue-800' }`} >Next</button>
+                                    <button onClick={() => paginate(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages} className={`px-3 py-2 rounded-sm ${currentPage === totalPages ? 'bg-blue-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-gray-100 hover:bg-blue-800'}`} >Next</button>
                                 </div>
                             )}
                         </div>
@@ -1393,7 +1431,7 @@ const L1BMInvoices = () => {
                     )}
                 </div>
             </div>
-          <br /><br /><br />
+            <br /><br /><br />
         </L1Layout>
     );
 };
