@@ -235,6 +235,7 @@ const L1BMInvoices = () => {
                 transporterName: '',
                 ewayBillNo: '',
                 status: 'draft',
+                discount: quotation.discount || '',
             };
         }
         return {
@@ -254,6 +255,7 @@ const L1BMInvoices = () => {
             transporterName: '',
             ewayBillNo: '',
             status: 'draft',
+            discount: '',
         };
     });
 
@@ -303,11 +305,13 @@ const L1BMInvoices = () => {
 
     // Calculate totals
     const totalAmount = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
-    const taxAmount = applyTax ? totalAmount * 0.18 : 0;
+    const discount = parseFloat(formData.discount) || 0;
+    const taxableValue = totalAmount - discount;
+    const taxAmount = applyTax ? taxableValue * 0.18 : 0;
     const cgstAmount = taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
     const sgstAmount = taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
     const igstAmount = taxType === 'IGST' ? taxAmount : 0;
-    const grandTotal = totalAmount + taxAmount;
+    const grandTotal = taxableValue + taxAmount;
 
     // Loading component
     const LoadingSpinner = () => (
@@ -548,6 +552,7 @@ const L1BMInvoices = () => {
                 taxType: taxType,
                 totalAmount: totalAmount,
                 taxAmount: taxAmount,
+                discount: discount,
                 grandTotal: grandTotal,
                 // Status
                 status: formData.status || 'draft',
@@ -642,6 +647,7 @@ const L1BMInvoices = () => {
             transporterName: '',
             ewayBillNo: '',
             status: 'draft',
+            discount: '',
         });
 
         setRows([{
@@ -795,6 +801,7 @@ const L1BMInvoices = () => {
             transporterName: invoice.transporterName || '',
             ewayBillNo: invoice.ewayBillNo || '',
             status: invoice.status || 'draft',
+            discount: invoice.discount || '',
         });
         setRows(invoice.items.map((item, idx) => ({
             id: idx + 1,
@@ -1245,6 +1252,19 @@ const L1BMInvoices = () => {
                                             </select>
                                         </div>
                                     )}
+                                    <div className="mb-4">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Discount (₹)</label>
+                                        <input
+                                            type="number"
+                                            name="discount"
+                                            value={formData.discount}
+                                            onChange={handleFormChange}
+                                            className="block w-full text-sm border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                                            placeholder="Enter discount amount"
+                                            min="0"
+                                            step="0.01"
+                                        />
+                                    </div>
                                     <div className="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
                                         <div className="px-4 py-3 bg-gray-100 border-b border-gray-200">
                                             <h3 className="text-sm font-medium text-gray-700">Summary</h3>
@@ -1254,6 +1274,18 @@ const L1BMInvoices = () => {
                                                 <span className="text-sm text-gray-600">Subtotal</span>
                                                 <span className="text-sm font-medium">₹{totalAmount.toFixed(2)}</span>
                                             </div>
+                                            {discount > 0 && (
+                                                <>
+                                                    <div className="flex justify-between py-2 border-b border-gray-200 text-red-600">
+                                                        <span className="text-sm font-medium">Discount</span>
+                                                        <span className="text-sm font-medium">- ₹{discount.toFixed(2)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between py-2 border-b border-gray-200 text-gray-700 font-medium bg-gray-50 px-1">
+                                                        <span className="text-sm">Taxable Value</span>
+                                                        <span className="text-sm">₹{taxableValue.toFixed(2)}</span>
+                                                    </div>
+                                                </>
+                                            )}
                                             {applyTax && (
                                                 <>
                                                     {taxType === 'CGST_SGST' ? (

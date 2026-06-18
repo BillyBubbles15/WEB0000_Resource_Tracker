@@ -70,6 +70,7 @@ const quotationSchema = new mongoose.Schema({
   taxType: { type: String, enum: ['CGST_SGST', 'IGST'], default: 'CGST_SGST' },
   totalAmount: { type: Number, required: true },
   taxAmount: { type: Number, required: true },
+  discount: { type: Number, default: 0 },
   grandTotal: { type: Number, required: true },
   
   // Metadata
@@ -101,12 +102,13 @@ router.post('/quotation', verifyToken, async (req, res) => {
     // Calculate totals if not provided
     if (!req.body.totalAmount || !req.body.taxAmount || !req.body.grandTotal) {
       const totalAmount = req.body.items.reduce((sum, item) => sum + (item.amount || 0), 0);
+      const discount = req.body.discount || 0;
+      const taxableValue = totalAmount - discount;
       let taxAmount = 0;
-      let grandTotal = totalAmount;
       if (req.body.applyTax === 'yes') {
-        taxAmount = totalAmount * 0.18;
-        grandTotal = totalAmount + taxAmount;
+        taxAmount = taxableValue * 0.18;
       }
+      const grandTotal = taxableValue + taxAmount;
       req.body.totalAmount = totalAmount;
       req.body.taxAmount = taxAmount;
       req.body.grandTotal = grandTotal;
@@ -196,6 +198,8 @@ router.put('/quotation/:id', verifyToken, async (req, res) => {
         taxAmount = totalAmount * 0.18;
         grandTotal = totalAmount + taxAmount;
       }
+      const discount = req.body.discount || 0;
+      grandTotal = grandTotal - discount;
       req.body.totalAmount = totalAmount;
       req.body.taxAmount = taxAmount;
       req.body.grandTotal = grandTotal;

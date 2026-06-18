@@ -39,6 +39,9 @@ async function generateQuotationPDF(data) {
 }
 
 function generateHTML(data) {
+  const discount = data.discount || 0;
+  const taxableValue = data.totalAmount - discount;
+
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-IN', {
@@ -393,9 +396,20 @@ function generateHTML(data) {
         <div class="totals-section">
           <div class="totals">
             <div class="totals-row">
-              <div>Total Taxable Value:</div>
+              <div>Subtotal:</div>
               <div>₹${formatCurrency(data.totalAmount).replace('₹ ', '')}</div>
             </div>
+
+            ${discount > 0 ? `
+            <div class="totals-row" style="color: #d32f2f; font-weight: bold;">
+              <div>Discount:</div>
+              <div>- ₹${formatCurrency(discount).replace('₹ ', '')}</div>
+            </div>
+            <div class="totals-row" style="font-weight: bold; border-top: 1px dashed #ccc; padding-top: 4px; margin-top: 4px;">
+              <div>Total Taxable Value:</div>
+              <div>₹${formatCurrency(taxableValue).replace('₹ ', '')}</div>
+            </div>
+            ` : ''}
             
             <div class="tax-breakdown">
               <div style="font-weight: bold; margin-bottom: 5px;">GST Breakdown:</div>
@@ -407,11 +421,11 @@ function generateHTML(data) {
               ` : `
                 <div class="totals-row">
                   <div>CGST @ 9%:</div>
-                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(taxableValue * 0.09).replace('₹ ', '')}</div>
                 </div>
                 <div class="totals-row">
                   <div>SGST @ 9%:</div>
-                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(data.totalAmount * 0.09).replace('₹ ', '')}</div>
+                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(taxableValue * 0.09).replace('₹ ', '')}</div>
                 </div>
               `}
               <div class="totals-row">

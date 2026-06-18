@@ -41,6 +41,7 @@ const L1BMQuotations = () => {
     stampImage: '',
     applyTax: 'yes',
     taxType: 'CGST_SGST',
+    discount: '',
   });
 
   // Table rows state
@@ -170,6 +171,7 @@ const L1BMQuotations = () => {
         stampImage: quotation.billedFrom.stampImage,
         applyTax: quotation.applyTax || 'yes',
         taxType: quotation.taxType || 'CGST_SGST',
+        discount: quotation.discount || '',
       });
 
       // Set billed from company
@@ -272,11 +274,13 @@ const L1BMQuotations = () => {
 
   // Calculate total amount
   const totalAmount = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
-  const taxAmount = formData.applyTax === 'yes' ? totalAmount * 0.18 : 0;
+  const discount = parseFloat(formData.discount) || 0;
+  const taxableValue = totalAmount - discount;
+  const taxAmount = formData.applyTax === 'yes' ? taxableValue * 0.18 : 0;
   const cgstAmount = formData.taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
   const sgstAmount = formData.taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
   const igstAmount = formData.taxType === 'IGST' ? taxAmount : 0;
-  const grandTotal = formData.applyTax === 'yes' ? totalAmount + taxAmount : totalAmount;
+  const grandTotal = taxableValue + taxAmount;
 
   const numberToWords = (num) => {
     const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -460,6 +464,7 @@ const L1BMQuotations = () => {
         taxType: formData.taxType,
         totalAmount: totalAmount,
         taxAmount: formData.applyTax === 'yes' ? taxAmount : 0, // Explicitly set to 0 when no tax
+        discount: discount,
         grandTotal: grandTotal
       };
 
@@ -552,6 +557,7 @@ const L1BMQuotations = () => {
       stampImage: '',
       applyTax: 'yes',
       taxType: 'CGST_SGST',
+      discount: '',
     });
 
     setRows([{
@@ -973,6 +979,19 @@ const L1BMQuotations = () => {
                       </div>
                     )}
                   </div>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Discount (₹)</label>
+                    <input
+                      type="number"
+                      name="discount"
+                      value={formData.discount}
+                      onChange={handleFormChange}
+                      className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                      placeholder="Enter discount amount"
+                      min="0"
+                      step="0.01"
+                    />
+                  </div>
                   <div className="bg-gray-50 rounded-lg mb-2 border border-gray-200 overflow-hidden">
                     <div className="px-4 py-3 bg-gray-100 border-b border-gray-200">
                       <h3 className="text-sm font-medium text-gray-700">Summary</h3>
@@ -982,6 +1001,18 @@ const L1BMQuotations = () => {
                         <span className="text-sm text-gray-600">Subtotal</span>
                         <span className="text-sm font-medium">₹{totalAmount.toFixed(2)}</span>
                       </div>
+                      {discount > 0 && (
+                        <>
+                          <div className="flex justify-between py-2 border-b border-gray-200 text-red-600">
+                            <span className="text-sm font-medium">Discount</span>
+                            <span className="text-sm font-medium">- ₹{discount.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between py-2 border-b border-gray-200 text-gray-700 font-medium bg-gray-50 px-1">
+                            <span className="text-sm">Taxable Value</span>
+                            <span className="text-sm">₹{taxableValue.toFixed(2)}</span>
+                          </div>
+                        </>
+                      )}
                       {formData.applyTax === 'yes' && (
                         <>
                           {formData.taxType === 'CGST_SGST' ? (

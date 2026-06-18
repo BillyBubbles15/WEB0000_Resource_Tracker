@@ -81,6 +81,7 @@ const invoiceSchema = new mongoose.Schema({
   taxType: { type: String, enum: ['CGST_SGST', 'IGST'], default: 'CGST_SGST' },
   totalAmount: { type: Number, required: true },
   taxAmount: { type: Number, required: true },
+  discount: { type: Number, default: 0 },
   grandTotal: { type: Number, required: true },
   
   // Metadata
@@ -95,20 +96,22 @@ invoiceSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   
   // Calculate totals if not provided
-  if (!this.totalAmount || !this.taxAmount || !this.grandTotal) {
-    const totalAmount = this.items.reduce((sum, item) => sum + (item.amount || 0), 0);
-    let taxAmount = 0;
-    let grandTotal = totalAmount;
+    if (!this.totalAmount || !this.taxAmount || !this.grandTotal) {
+      const totalAmount = this.items.reduce((sum, item) => sum + (item.amount || 0), 0);
+      const discount = this.discount || 0;
+      const taxableValue = totalAmount - discount;
+      let taxAmount = 0;
 
-    if (this.applyTax === 'yes') {
-      taxAmount = totalAmount * 0.18;
-      grandTotal = totalAmount + taxAmount;
+      if (this.applyTax === 'yes') {
+        taxAmount = taxableValue * 0.18;
+      }
+
+      const grandTotal = taxableValue + taxAmount;
+
+      this.totalAmount = totalAmount;
+      this.taxAmount = taxAmount;
+      this.grandTotal = grandTotal;
     }
-
-    this.totalAmount = totalAmount;
-    this.taxAmount = taxAmount;
-    this.grandTotal = grandTotal;
-  }
   
   next();
 });
