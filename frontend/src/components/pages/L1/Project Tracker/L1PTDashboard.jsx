@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import Select from 'react-select';
 
 import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
@@ -16,12 +16,9 @@ const COLORS1 = ['#FF8042', '#8884D8', '#82CA9D', '#0088FE', '#00C49F', '#FFBB28
 const COLORS2 = ['#FF5133', '#89AF57', '#3397FF', '#F3FF33', '#FF33F3', '#33FFF3'];
 
 const timeFilters = [
-    { value: 'all', label: 'All Time' },
-    { value: '1m', label: 'Last 1 Month' },
-    { value: '3m', label: 'Last 3 Months' },
-    { value: '6m', label: 'Last 6 Months' },
-    { value: '1y', label: 'Last 1 Year' },
-    { value: 'custom', label: 'Custom Date Range' }
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
+    { value: 'decadewise', label: 'Decadewise' }
 ];
 
 const statusOptions = [
@@ -43,7 +40,17 @@ const L1PTDashboard = () => {
     
     const [allProjects, setAllProjects] = useState([]);
     const [selectedSource, setSelectedSource] = useState(null);
-    const [timeFilter, setTimeFilter] = useState('all');
+    const [timeFilter, setTimeFilter] = useState('monthly');
+    const [selectedMonth, setSelectedMonth] = useState(() => {
+        const now = new Date();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        return `${now.getFullYear()}-${mm}`;
+    });
+    const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+    const [selectedDecade, setSelectedDecade] = useState(() => {
+        const currentYear = new Date().getFullYear();
+        return Math.floor(currentYear / 10) * 10;
+    });
     const [availableSources, setAvailableSources] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [projectsPerPage] = useState(20);
@@ -51,9 +58,25 @@ const L1PTDashboard = () => {
     const [selectedTimeRange, setSelectedTimeRange] = useState(null);
     const [selectedSourceFilter, setSelectedSourceFilter] = useState(null);
     const [selectedStatusFilter, setSelectedStatusFilter] = useState(null);
-    const [startDate, setStartDate] = useState(null);
-    const [endDate, setEndDate] = useState(null);
-    const [showDatePicker, setShowDatePicker] = useState(false);
+    
+    const yearOptions = useMemo(() => {
+        const options = [];
+        const currentYear = new Date().getFullYear();
+        for (let y = currentYear - 10; y <= currentYear + 10; y++) {
+            options.push({ value: y, label: `${y}` });
+        }
+        return options;
+    }, []);
+
+    const decadeOptions = useMemo(() => {
+        const options = [];
+        const currentYear = new Date().getFullYear();
+        const currentDecadeStart = Math.floor(currentYear / 10) * 10;
+        for (let d = currentDecadeStart - 30; d <= currentDecadeStart + 20; d += 10) {
+            options.push({ value: d, label: `${d} - ${d + 9}` });
+        }
+        return options;
+    }, []);
     
     // Modal and form states
     const [showModal, setShowModal] = useState(false);
@@ -177,32 +200,17 @@ const L1PTDashboard = () => {
             const sourceMatch = !selectedSource || project.Source === selectedSource.value;
             
             // Apply time filter
-            let timeMatch = true;
-            if (timeFilter === 'all') {
-                timeMatch = true; // Show all projects when 'all' is selected
-            } else if (timeFilter === 'custom' && startDate && endDate) {
-                if (!project.LeadDate) {
-                    timeMatch = false; // Exclude projects without LeadDate in custom date range
-                } else {
-                    const projectDate = new Date(project.LeadDate);
-                    timeMatch = !isNaN(projectDate.getTime()) && projectDate >= startDate && projectDate <= endDate;
-                }
-            } else if (timeFilter !== 'all') {
-                // If project doesn't have LeadDate, include it in all time filters (except custom)
-                if (!project.LeadDate) {
-                    timeMatch = true;
-                } else {
-                    const ageInMonths = getAgeInMonths(project.LeadDate);
-                    switch(timeFilter) {
-                        case '1m': timeMatch = ageInMonths <= 1; break;
-                        case '3m': timeMatch = ageInMonths <= 3; break;
-                        case '6m': timeMatch = ageInMonths <= 6; break;
-                        case '1y': timeMatch = ageInMonths <= 12; break;
-                        case '1-3m': timeMatch = ageInMonths > 1 && ageInMonths <= 3; break;
-                        case '3-6m': timeMatch = ageInMonths > 3 && ageInMonths <= 6; break;
-                        case '6m-1y': timeMatch = ageInMonths > 6 && ageInMonths <= 12; break;
-                        case '1y+': timeMatch = ageInMonths > 12; break;
-                        default: timeMatch = true;
+            let timeMatch = false;
+            if (project.LeadDate) {
+                const projectDate = new Date(project.LeadDate);
+                if (!isNaN(projectDate.getTime())) {
+                    if (timeFilter === 'monthly') {
+                        const [year, month] = selectedMonth.split('-').map(Number);
+                        timeMatch = projectDate.getFullYear() === year && (projectDate.getMonth() + 1) === month;
+                    } else if (timeFilter === 'yearly') {
+                        timeMatch = projectDate.getFullYear() === selectedYear;
+                    } else if (timeFilter === 'decadewise') {
+                        timeMatch = projectDate.getFullYear() >= selectedDecade && projectDate.getFullYear() < (selectedDecade + 10);
                     }
                 }
             }
@@ -228,7 +236,7 @@ const L1PTDashboard = () => {
             if (isNaN(dateB.getTime())) return -1;
             return dateB - dateA;
         });
-    }, [allProjects, selectedSource, timeFilter, selectedStatusFilter, startDate, endDate]);
+    }, [allProjects, selectedSource, timeFilter, selectedStatusFilter, selectedMonth, selectedYear, selectedDecade]);
 
     // Get current projects for pagination
     const currentProjects = useMemo(() => {
@@ -385,111 +393,182 @@ const L1PTDashboard = () => {
         }));
     }, [filteredProjects]);
 
-    // Memoized line chart data for QuotedValue and TotalExpenditure over time
+    // Memoized chart data for QuotedValue and TotalExpenditure over time
     const quotedValueData = useMemo(() => {
-        // Group by month and sum quoted values and total expenditure
-        const monthlyData = {};
+        let data = [];
         let globalMax = -Infinity;
         let globalMin = Infinity;
-        
-        filteredProjects.forEach(project => {
-            if (!project.LeadDate) return;
-            
-            const quotedValue = parseFloat(project.QuotedValue) || 0;
-            const totalExpenditure = parseFloat(project.TotalExpenditure) || 0;
-            const date = new Date(project.LeadDate);
-            const monthYear = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
-            
-            if (!monthlyData[monthYear]) {
-                monthlyData[monthYear] = {
-                    month: monthYear,
-                    quotedValue: 0,
-                    totalExpenditure: 0,
-                    count: 0,
-                    maxQuoted: -Infinity,
-                    minQuoted: Infinity,
-                    maxExpenditure: -Infinity,
-                    minExpenditure: Infinity
-                };
+
+        if (timeFilter === 'monthly') {
+            const [year, month] = selectedMonth.split('-').map(Number);
+            const numDays = new Date(year, month, 0).getDate();
+            for (let day = 1; day <= numDays; day++) {
+                data.push({
+                    label: `${day}`,
+                    totalQuotedValue: 0,
+                    totalExpenditureValue: 0
+                });
             }
-            
-            monthlyData[monthYear].quotedValue += quotedValue;
-            monthlyData[monthYear].totalExpenditure += totalExpenditure;
-            monthlyData[monthYear].count += 1;
-            monthlyData[monthYear].maxQuoted = Math.max(monthlyData[monthYear].maxQuoted, quotedValue);
-            monthlyData[monthYear].minQuoted = Math.min(monthlyData[monthYear].minQuoted, quotedValue);
-            monthlyData[monthYear].maxExpenditure = Math.max(monthlyData[monthYear].maxExpenditure, totalExpenditure);
-            monthlyData[monthYear].minExpenditure = Math.min(monthlyData[monthYear].minExpenditure, totalExpenditure);
-            
-            // Update global max/min
-            globalMax = Math.max(globalMax, quotedValue, totalExpenditure);
-            globalMin = Math.min(globalMin, quotedValue, totalExpenditure);
-        });
-        
-        // Convert to array and calculate average
-        const result = Object.values(monthlyData)
-            .map(item => ({
-                month: item.month,
-                totalQuotedValue: item.quotedValue,
-                totalExpenditureValue: item.totalExpenditure,
-                averageQuotedValue: item.quotedValue / item.count,
-                averageExpenditureValue: item.totalExpenditure / item.count,
-                maxQuotedValue: item.maxQuoted,
-                minQuotedValue: item.minQuoted,
-                maxExpenditureValue: item.maxExpenditure,
-                minExpenditureValue: item.minExpenditure
-            }))
-            .sort((a, b) => a.month.localeCompare(b.month));
-        
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                if (d.getFullYear() === year && d.getMonth() + 1 === month) {
+                    const day = d.getDate();
+                    if (day >= 1 && day <= numDays) {
+                        const qValue = parseFloat(project.QuotedValue) || 0;
+                        const expValue = parseFloat(project.TotalExpenditure) || 0;
+                        data[day - 1].totalQuotedValue += qValue;
+                        data[day - 1].totalExpenditureValue += expValue;
+                        globalMax = Math.max(globalMax, qValue, expValue);
+                        globalMin = Math.min(globalMin, qValue, expValue);
+                    }
+                }
+            });
+        } else if (timeFilter === 'yearly') {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            data = months.map(m => ({
+                label: m,
+                totalQuotedValue: 0,
+                totalExpenditureValue: 0
+            }));
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                if (d.getFullYear() === selectedYear) {
+                    const monthIndex = d.getMonth();
+                    const qValue = parseFloat(project.QuotedValue) || 0;
+                    const expValue = parseFloat(project.TotalExpenditure) || 0;
+                    data[monthIndex].totalQuotedValue += qValue;
+                    data[monthIndex].totalExpenditureValue += expValue;
+                    globalMax = Math.max(globalMax, qValue, expValue);
+                    globalMin = Math.min(globalMin, qValue, expValue);
+                }
+            });
+        } else if (timeFilter === 'decadewise') {
+            for (let y = selectedDecade; y < selectedDecade + 10; y++) {
+                data.push({
+                    label: `${y}`,
+                    totalQuotedValue: 0,
+                    totalExpenditureValue: 0
+                });
+            }
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                const y = d.getFullYear();
+                if (y >= selectedDecade && y < selectedDecade + 10) {
+                    const qValue = parseFloat(project.QuotedValue) || 0;
+                    const expValue = parseFloat(project.TotalExpenditure) || 0;
+                    data[y - selectedDecade].totalQuotedValue += qValue;
+                    data[y - selectedDecade].totalExpenditureValue += expValue;
+                    globalMax = Math.max(globalMax, qValue, expValue);
+                    globalMin = Math.min(globalMin, qValue, expValue);
+                }
+            });
+        }
+
         return {
-            data: result,
-            globalMax,
-            globalMin
+            data,
+            globalMax: globalMax === -Infinity ? 0 : globalMax,
+            globalMin: globalMin === Infinity ? 0 : globalMin
         };
-    }, [filteredProjects]);
+    }, [filteredProjects, timeFilter, selectedMonth, selectedYear, selectedDecade]);
 
     // Lead Dates per month
     const projectsPerMonthData = useMemo(() => {
-        const monthlyData = {};
-        
-        filteredProjects.forEach(project => {
-            if (!project.LeadDate) return;
-            
-            const date = new Date(project.LeadDate);
-            const monthYear = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
-            
-            if (!monthlyData[monthYear]) {
-                monthlyData[monthYear] = {
-                    month: monthYear,
+        if (timeFilter === 'monthly') {
+            const [year, month] = selectedMonth.split('-').map(Number);
+            const numDays = new Date(year, month, 0).getDate();
+            const data = [];
+            for (let day = 1; day <= numDays; day++) {
+                data.push({
+                    label: `${day}`,
                     Recurring: 0,
                     Completed: 0,
                     Pending: 0,
                     'In-Progress': 0,
                     Total: 0
-                };
+                });
             }
-            
-            // Increment the appropriate status count
-            const status = project.Status || 'Pending';
-            if (monthlyData[monthYear][status] !== undefined) {
-                monthlyData[monthYear][status]++;
-            } else {
-                monthlyData[monthYear]['Pending']++; // Default to Pending if status is unknown
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                if (d.getFullYear() === year && d.getMonth() + 1 === month) {
+                    const day = d.getDate();
+                    if (day >= 1 && day <= numDays) {
+                        const entry = data[day - 1];
+                        const status = project.Status || 'Pending';
+                        if (entry[status] !== undefined) {
+                            entry[status]++;
+                        } else {
+                            entry['Pending']++;
+                        }
+                        entry.Total++;
+                    }
+                }
+            });
+            return data;
+        } else if (timeFilter === 'yearly') {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const data = months.map(m => ({
+                label: m,
+                Recurring: 0,
+                Completed: 0,
+                Pending: 0,
+                'In-Progress': 0,
+                Total: 0
+            }));
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                if (d.getFullYear() === selectedYear) {
+                    const monthIndex = d.getMonth();
+                    const entry = data[monthIndex];
+                    const status = project.Status || 'Pending';
+                    if (entry[status] !== undefined) {
+                        entry[status]++;
+                    } else {
+                        entry['Pending']++;
+                    }
+                    entry.Total++;
+                }
+            });
+            return data;
+        } else { // decadewise
+            const data = [];
+            for (let y = selectedDecade; y < selectedDecade + 10; y++) {
+                data.push({
+                    label: `${y}`,
+                    Recurring: 0,
+                    Completed: 0,
+                    Pending: 0,
+                    'In-Progress': 0,
+                    Total: 0
+                });
             }
-            
-            monthlyData[monthYear].Total++;
-        });
-        
-        // Convert to array and sort by date
-        return Object.values(monthlyData)
-            .sort((a, b) => a.month.localeCompare(b.month));
-    }, [filteredProjects]);
+            filteredProjects.forEach(project => {
+                if (!project.LeadDate) return;
+                const d = new Date(project.LeadDate);
+                const y = d.getFullYear();
+                if (y >= selectedDecade && y < selectedDecade + 10) {
+                    const entry = data[y - selectedDecade];
+                    const status = project.Status || 'Pending';
+                    if (entry[status] !== undefined) {
+                        entry[status]++;
+                    } else {
+                        entry['Pending']++;
+                    }
+                    entry.Total++;
+                }
+            });
+            return data;
+        }
+    }, [filteredProjects, timeFilter, selectedMonth, selectedYear, selectedDecade]);
 
 
     const handleTimeFilterChange = (e) => {
         const value = e.target.value;
         setTimeFilter(value);
-        setShowDatePicker(value === 'custom');
         setCurrentPage(1); // Reset to first page when filter changes
     };
 
@@ -830,23 +909,50 @@ const L1PTDashboard = () => {
                 {/* Filters */}
                 <div className="flex w-full bg-white gap-4 p-6 rounded-lg shadow-md">
                     <div className="w-full">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Initialization Date:</label>
-                        <select className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500" value={timeFilter} onChange={handleTimeFilterChange}>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Date Type:</label>
+                        <select className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 bg-white" value={timeFilter} onChange={handleTimeFilterChange}>
                             {timeFilters.map(option => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
                             ))}
                         </select>
                         
-                        {showDatePicker && (
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-500 mb-1">From Date</label>
-                                    <input type="date" value={startDate ? startDate.toISOString().split('T')[0] : ''} onChange={(e) => setStartDate(e.target.value ? new Date(e.target.value) : null)} className="block shadow-md w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-500 mb-1">To Date</label>
-                                    <input type="date" value={endDate ? endDate.toISOString().split('T')[0] : ''} onChange={(e) => setEndDate(e.target.value ? new Date(e.target.value) : null)} min={startDate ? startDate.toISOString().split('T')[0] : ''}className="block w-full px-2 py-1 border border-gray-300 rounded-md shadow-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm" />
-                                </div>
+                        {timeFilter === 'monthly' && (
+                            <div className="mt-2">
+                                <label className="block text-xs font-medium text-gray-500 mb-1">Select Month</label>
+                                <input
+                                    type="month"
+                                    className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm"
+                                    value={selectedMonth}
+                                    onChange={e => setSelectedMonth(e.target.value)}
+                                />
+                            </div>
+                        )}
+                        {timeFilter === 'yearly' && (
+                            <div className="mt-2">
+                                <label className="block text-xs font-medium text-gray-500 mb-1">Select Year</label>
+                                <select
+                                    className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
+                                    value={selectedYear}
+                                    onChange={e => setSelectedYear(Number(e.target.value))}
+                                >
+                                    {yearOptions.map(opt => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+                        {timeFilter === 'decadewise' && (
+                            <div className="mt-2">
+                                <label className="block text-xs font-medium text-gray-500 mb-1">Select Decade</label>
+                                <select
+                                    className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
+                                    value={selectedDecade}
+                                    onChange={e => setSelectedDecade(Number(e.target.value))}
+                                >
+                                    {decadeOptions.map(opt => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                </select>
                             </div>
                         )}
                     </div>
@@ -1214,19 +1320,19 @@ const L1PTDashboard = () => {
                 <br /><br />
                 {/* Quoted Value and Total Expenditure Chart */}
                 <div className="bg-white rounded-lg shadow p-2">
-                    <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Quoted Amount & Total Expenditure Distribution</h2><hr className='mb-4'/>
-                    {quotedValueData.data.length > 0 ? (
+                    <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Quoted Amount & Total Expenditure</h2><hr className='mb-4'/>
+                    {quotedValueData.data && quotedValueData.data.length > 0 ? (
                         <div>
                             <ResponsiveContainer width="100%" height={320}>
-                                <LineChart data={quotedValueData.data} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                <BarChart data={quotedValueData.data} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis dataKey="month" label={{ value: 'Month', position: 'insideBottomLeft', offset: -20 }} />
-                                    <YAxis label={{ value: 'Value', angle: -90, position: 'insideBottomLeft', offset: -10 }} domain={['auto', 'auto']} />
-                                    <Tooltip formatter={(value, name) => {const formattedValue = `${name}: ₹${value.toLocaleString()}`;return [formattedValue];}} labelFormatter={(label) => `Month: ${label}`}/>
-                                    <Legend layout="horizontal" verticalAlign="bottom" align="center"wrapperStyle={{ paddingBottom: 10 }}/>
-                                    <Line type="monotone" dataKey="totalQuotedValue" name="Total Quoted Value" stroke="#8884d8" activeDot={{ r: 8 }} strokeWidth={2}/>
-                                    <Line type="monotone" dataKey="totalExpenditureValue" name="Total Expenditure" stroke="#ff6b6b" activeDot={{ r: 8 }} strokeWidth={2}/>
-                                </LineChart>
+                                    <XAxis dataKey="label" />
+                                    <YAxis />
+                                    <Tooltip formatter={(value) => `₹${value.toLocaleString('en-IN')}`} />
+                                    <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{ paddingBottom: 10 }}/>
+                                    <Bar dataKey="totalQuotedValue" name="Total Quoted Value" fill="#8884d8"/>
+                                    <Bar dataKey="totalExpenditureValue" name="Total Expenditure" fill="#ff6b6b"/>
+                                </BarChart>
                             </ResponsiveContainer>
                         </div>
                     ) : (
@@ -1255,20 +1361,20 @@ const L1PTDashboard = () => {
                         )}
                     </div>
 
-                    {/* Line Chart - 2/3 */}
+                    {/* Bar Chart - 2/3 */}
                     <div className="bg-white rounded-lg shadow p-2 col-span-2">
-                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Project Frequency Distribution</h2><hr className='mb-4'/>
-                        {projectsPerMonthData.length > 0 ? (
+                        <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Project Frequency</h2><hr className='mb-4'/>
+                        {projectsPerMonthData && projectsPerMonthData.length > 0 ? (
                             <div>
                                 <ResponsiveContainer width="100%" height={300}>
-                                    <LineChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 10 }} >
+                                    <BarChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 10 }} >
                                         <CartesianGrid strokeDasharray="3 3" />
-                                        <XAxis dataKey="month" label={{ value: 'Month', position: 'insideBottomRight', offset: -10 }} />
-                                        <YAxis label={{ value: 'Number of Projects', angle: -90, position: 'insideLeft' }} />
-                                        <Tooltip formatter={(value, name) => [`${name}: ${value} projects`]}labelFormatter={(label) => `Month: ${label}`}/>
-                                        <Legend layout="horizontal" verticalAlign="bottom" align="center"wrapperStyle={{ paddingBottom: 10 }}/>
-                                        <Line type="monotone" dataKey="Total" name="Total Projects" stroke="#0088FE" strokeWidth={2}/>
-                                    </LineChart>
+                                        <XAxis dataKey="label" />
+                                        <YAxis />
+                                        <Tooltip formatter={(value) => `${value} projects`} />
+                                        <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{ paddingBottom: 10 }}/>
+                                        <Bar dataKey="Total" name="Total Projects" fill="#0088FE" />
+                                    </BarChart>
                                 </ResponsiveContainer>
                             </div>
                         ) : (
@@ -1279,23 +1385,23 @@ const L1PTDashboard = () => {
 
                 <br /><br />
                 <div className="grid grid-cols-3 gap-4">
-                    {/* Line Chart - 2/3 */}
+                    {/* Bar Chart - 2/3 */}
                     <div className="bg-white rounded-lg shadow p-2 col-span-2">
                         <h2 className="text-lg text-left text-gray-950 p-1 font-semibold">Project Status Distribution</h2><hr className='mb-4'/>
-                        {projectsPerMonthData.length > 0 ? (
+                        {projectsPerMonthData && projectsPerMonthData.length > 0 ? (
                             <div>
                                 <ResponsiveContainer width="100%" height={300}>
-                                    <LineChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 50 }} >
+                                    <BarChart data={projectsPerMonthData} margin={{ top: 20, right: 30, left: 20, bottom: 50 }} >
                                         <CartesianGrid strokeDasharray="3 3" />
-                                        <XAxis dataKey="month" label={{ value: 'Month', position: 'insideBottomRight', offset: -10 }} />
-                                        <YAxis label={{ value: 'Number of Projects', angle: -90, position: 'insideLeft' }} />
-                                        <Tooltip formatter={(value, name) => [`${name}: ${value} projects`]}labelFormatter={(label) => `Month: ${label}`}/>
-                                        <Legend layout="horizontal" verticalAlign="bottom" align="center"wrapperStyle={{ paddingBottom: 10 }}/>
-                                        <Line type="monotone" dataKey="Recurring" name="Recurring" stroke="purple" strokeWidth={0.6} activeDot={{ r: 3 }}/>
-                                        <Line type="monotone" dataKey="Completed" name="Completed" stroke="green" strokeWidth={0.6} activeDot={{ r: 3 }}/>
-                                        <Line type="monotone" dataKey="Pending" name="Pending" stroke="orange" strokeWidth={0.4} activeDot={{ r: 3 }}/>
-                                        <Line type="monotone" dataKey="In-Progress" name="In-Progress" stroke="yellowgreen" strokeWidth={0.4} activeDot={{ r: 3 }}/>
-                                    </LineChart>
+                                        <XAxis dataKey="label" />
+                                        <YAxis />
+                                        <Tooltip formatter={(value) => `${value} projects`} />
+                                        <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{ paddingBottom: 10 }}/>
+                                        <Bar dataKey="Completed" name="Completed" stackId="statusStack" fill="green" />
+                                        <Bar dataKey="In-Progress" name="In-Progress" stackId="statusStack" fill="yellowgreen" />
+                                        <Bar dataKey="Pending" name="Pending" stackId="statusStack" fill="orange" />
+                                        <Bar dataKey="Recurring" name="Recurring" stackId="statusStack" fill="purple" />
+                                    </BarChart>
                                 </ResponsiveContainer>
                             </div>
                         ) : (

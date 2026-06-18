@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useSnackbar } from 'notistack';
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import Select from 'react-select';
 import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
 
@@ -39,34 +39,156 @@ const groupCount = (arr, key, subkey) => {
   return Object.entries(counts).map(([name, value]) => ({ name, value }));
 };
 
-const DATE_FILTERS = [
-  { label: 'Last 1 Month', value: '1m' },
-  { label: 'Last 3 Months', value: '3m' },
-  { label: 'Last 6 Months', value: '6m' },
-  { label: 'Last 1 Year', value: '1y' },
-  { label: 'Custom Range', value: 'custom' },
-];
-
-const getDateRange = (filter) => {
-  const now = new Date();
-  let from;
-  switch (filter) {
-    case '1m':
-      from = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-      break;
-    case '3m':
-      from = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
-      break;
-    case '6m':
-      from = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
-      break;
-    case '1y':
-      from = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
-      break;
-    default:
-      from = null;
+const getAggregatedDataForInvoices = (invoices, filterType, selectedMonth, selectedYear, selectedDecade) => {
+  if (filterType === 'monthly') {
+    const [year, month] = selectedMonth.split('-').map(Number);
+    const numDays = new Date(year, month, 0).getDate();
+    const data = [];
+    for (let day = 1; day <= numDays; day++) {
+      data.push({
+        label: `${day}`,
+        grandTotal: 0,
+        totalAmount: 0,
+        taxAmount: 0,
+        draft: 0,
+        submitted: 0,
+        cleared: 0
+      });
+    }
+    invoices.forEach(inv => {
+      if (!inv.invoiceDate) return;
+      const d = new Date(inv.invoiceDate);
+      if (d.getFullYear() === year && d.getMonth() + 1 === month) {
+        const day = d.getDate();
+        if (day >= 1 && day <= numDays) {
+          const entry = data[day - 1];
+          entry.grandTotal += parseFloat(inv.grandTotal) || 0;
+          entry.totalAmount += parseFloat(inv.totalAmount) || 0;
+          entry.taxAmount += parseFloat(inv.taxAmount) || 0;
+          
+          const status = (inv.status || 'draft').toLowerCase();
+          if (entry[status] !== undefined) {
+            entry[status] += parseFloat(inv.totalAmount) || 0;
+          }
+        }
+      }
+    });
+    return data;
+  } else if (filterType === 'yearly') {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const data = months.map(m => ({
+      label: m,
+      grandTotal: 0,
+      totalAmount: 0,
+      taxAmount: 0,
+      draft: 0,
+      submitted: 0,
+      cleared: 0
+    }));
+    invoices.forEach(inv => {
+      if (!inv.invoiceDate) return;
+      const d = new Date(inv.invoiceDate);
+      if (d.getFullYear() === selectedYear) {
+        const monthIndex = d.getMonth();
+        const entry = data[monthIndex];
+        entry.grandTotal += parseFloat(inv.grandTotal) || 0;
+        entry.totalAmount += parseFloat(inv.totalAmount) || 0;
+        entry.taxAmount += parseFloat(inv.taxAmount) || 0;
+        
+        const status = (inv.status || 'draft').toLowerCase();
+        if (entry[status] !== undefined) {
+          entry[status] += parseFloat(inv.totalAmount) || 0;
+        }
+      }
+    });
+    return data;
+  } else {
+    const data = [];
+    for (let y = selectedDecade; y < selectedDecade + 10; y++) {
+      data.push({
+        label: `${y}`,
+        grandTotal: 0,
+        totalAmount: 0,
+        taxAmount: 0,
+        draft: 0,
+        submitted: 0,
+        cleared: 0
+      });
+    }
+    invoices.forEach(inv => {
+      if (!inv.invoiceDate) return;
+      const d = new Date(inv.invoiceDate);
+      const y = d.getFullYear();
+      if (y >= selectedDecade && y < selectedDecade + 10) {
+        const entry = data[y - selectedDecade];
+        entry.grandTotal += parseFloat(inv.grandTotal) || 0;
+        entry.totalAmount += parseFloat(inv.totalAmount) || 0;
+        entry.taxAmount += parseFloat(inv.taxAmount) || 0;
+        
+        const status = (inv.status || 'draft').toLowerCase();
+        if (entry[status] !== undefined) {
+          entry[status] += parseFloat(inv.totalAmount) || 0;
+        }
+      }
+    });
+    return data;
   }
-  return { from, to: now };
+};
+
+const getAggregatedDataForQuotations = (quotations, filterType, selectedMonth, selectedYear, selectedDecade) => {
+  if (filterType === 'monthly') {
+    const [year, month] = selectedMonth.split('-').map(Number);
+    const numDays = new Date(year, month, 0).getDate();
+    const data = [];
+    for (let day = 1; day <= numDays; day++) {
+      data.push({
+        label: `${day}`,
+        grandTotal: 0
+      });
+    }
+    quotations.forEach(quo => {
+      if (!quo.invoiceDate) return;
+      const d = new Date(quo.invoiceDate);
+      if (d.getFullYear() === year && d.getMonth() + 1 === month) {
+        const day = d.getDate();
+        if (day >= 1 && day <= numDays) {
+          data[day - 1].grandTotal += parseFloat(quo.grandTotal) || 0;
+        }
+      }
+    });
+    return data;
+  } else if (filterType === 'yearly') {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const data = months.map(m => ({
+      label: m,
+      grandTotal: 0
+    }));
+    quotations.forEach(quo => {
+      if (!quo.invoiceDate) return;
+      const d = new Date(quo.invoiceDate);
+      if (d.getFullYear() === selectedYear) {
+        data[d.getMonth()].grandTotal += parseFloat(quo.grandTotal) || 0;
+      }
+    });
+    return data;
+  } else {
+    const data = [];
+    for (let y = selectedDecade; y < selectedDecade + 10; y++) {
+      data.push({
+        label: `${y}`,
+        grandTotal: 0
+      });
+    }
+    quotations.forEach(quo => {
+      if (!quo.invoiceDate) return;
+      const d = new Date(quo.invoiceDate);
+      const y = d.getFullYear();
+      if (y >= selectedDecade && y < selectedDecade + 10) {
+        data[y - selectedDecade].grandTotal += parseFloat(quo.grandTotal) || 0;
+      }
+    });
+    return data;
+  }
 };
 
 const L1BMDashboard = () => {
@@ -77,9 +199,17 @@ const L1BMDashboard = () => {
   const [invoices, setInvoices] = useState([]);
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [dateFilter, setDateFilter] = useState('1y');
-  const [customFrom, setCustomFrom] = useState('');
-  const [customTo, setCustomTo] = useState('');
+  const [dateFilter, setDateFilter] = useState('monthly');
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    return `${now.getFullYear()}-${mm}`;
+  });
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedDecade, setSelectedDecade] = useState(() => {
+    const currentYear = new Date().getFullYear();
+    return Math.floor(currentYear / 10) * 10;
+  });
   const [billedToFilter, setBilledToFilter] = useState(null);
   const [shippedToFilter, setShippedToFilter] = useState(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -123,14 +253,18 @@ const L1BMDashboard = () => {
   // Helper to filter by invoiceDate, billedTo, shippedTo
   const filterByAll = (arr) => {
     let from, to;
-    if (dateFilter === 'custom') {
-      from = customFrom ? new Date(customFrom) : null;
-      to = customTo ? new Date(customTo) : null;
-    } else {
-      const range = getDateRange(dateFilter);
-      from = range.from;
-      to = range.to;
+    if (dateFilter === 'monthly') {
+      const [year, month] = selectedMonth.split('-').map(Number);
+      from = new Date(year, month - 1, 1);
+      to = new Date(year, month, 0, 23, 59, 59, 999);
+    } else if (dateFilter === 'yearly') {
+      from = new Date(selectedYear, 0, 1);
+      to = new Date(selectedYear, 11, 31, 23, 59, 59, 999);
+    } else if (dateFilter === 'decadewise') {
+      from = new Date(selectedDecade, 0, 1);
+      to = new Date(selectedDecade + 9, 11, 31, 23, 59, 59, 999);
     }
+
     return arr.filter(item => {
       const date = item.invoiceDate ? new Date(item.invoiceDate) : null;
       if (!date) return false;
@@ -160,7 +294,7 @@ const L1BMDashboard = () => {
   useEffect(() => {
     setCurrentInvoicePage(1);
     setCurrentQuotationPage(1);
-  }, [dateFilter, customFrom, customTo, billedToFilter, shippedToFilter]);
+  }, [dateFilter, selectedMonth, selectedYear, selectedDecade, billedToFilter, shippedToFilter]);
   
   // Prepare data for Pie charts (filtered)
   const invoiceStatusData = groupCount(filteredInvoices, 'status');
@@ -171,46 +305,46 @@ const L1BMDashboard = () => {
   const quotationBilledToData = groupCount(filteredQuotations, 'billedTo', 'organizationName');
   const quotationShippedToData = groupCount(filteredQuotations, 'shippedTo', 'organizationName');
 
-  // Prepare data for LineChart: invoiceDate vs grandTotal
-  const lineChartData = filteredInvoices
-    .map(inv => ({
-      invoiceDate: inv.invoiceDate ? new Date(inv.invoiceDate) : null,
-      grandTotal: parseFloat(inv.grandTotal) || 0,
-      totalAmount: parseFloat(inv.totalAmount) || 0,
-      taxAmount: parseFloat(inv.taxAmount) || 0,
-    }))
-    .filter(d => d.invoiceDate)
-    .sort((a, b) => a.invoiceDate - b.invoiceDate)
-    .map(d => ({
-      ...d,
-      invoiceDate: d.invoiceDate.toISOString().split('T')[0] // format as YYYY-MM-DD
-    }));
+  // Year & Decade options dynamically generated
+  const yearOptions = React.useMemo(() => {
+    const options = [];
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear - 10; y <= currentYear + 10; y++) {
+      options.push({ value: y, label: `${y}` });
+    }
+    return options;
+  }, []);
 
-  // Prepare data for status-based line chart (totalAmount by status over time)
-  const invoiceStatuses = Array.from(new Set(filteredInvoices.map(inv => inv.status)));
-  const invoiceDates = Array.from(new Set(filteredInvoices.map(inv => inv.invoiceDate ? new Date(inv.invoiceDate).toISOString().split('T')[0] : null).filter(Boolean))).sort();
-  const statusLineChartData = invoiceDates.map(date => {
-    const entry = { invoiceDate: date };
-    invoiceStatuses.forEach(status => {
-      entry[status] = filteredInvoices
-        .filter(inv => inv.status === status && inv.invoiceDate && new Date(inv.invoiceDate).toISOString().split('T')[0] === date)
-        .reduce((sum, inv) => sum + (parseFloat(inv.totalAmount) || 0), 0);
-    });
-    return entry;
-  });
+  const decadeOptions = React.useMemo(() => {
+    const options = [];
+    const currentYear = new Date().getFullYear();
+    const currentDecadeStart = Math.floor(currentYear / 10) * 10;
+    for (let d = currentDecadeStart - 30; d <= currentDecadeStart + 20; d += 10) {
+      options.push({ value: d, label: `${d} - ${d + 9}` });
+    }
+    return options;
+  }, []);
 
-  // Prepare data for LineChart: invoiceDate vs grandTotal for quotations
-  const quotationLineChartData = filteredQuotations
-    .map(quo => ({
-      invoiceDate: quo.invoiceDate ? new Date(quo.invoiceDate) : null,
-      grandTotal: quo.grandTotal || 0
-    }))
-    .filter(d => d.invoiceDate)
-    .sort((a, b) => a.invoiceDate - b.invoiceDate)
-    .map(d => ({
-      ...d,
-      invoiceDate: d.invoiceDate.toISOString().split('T')[0] // format as YYYY-MM-DD
-    }));
+  // Aggregated data for bar charts
+  const aggregatedInvoiceData = React.useMemo(() => {
+    return getAggregatedDataForInvoices(
+      filteredInvoices,
+      dateFilter,
+      selectedMonth,
+      selectedYear,
+      selectedDecade
+    );
+  }, [filteredInvoices, dateFilter, selectedMonth, selectedYear, selectedDecade]);
+
+  const aggregatedQuotationData = React.useMemo(() => {
+    return getAggregatedDataForQuotations(
+      filteredQuotations,
+      dateFilter,
+      selectedMonth,
+      selectedYear,
+      selectedDecade
+    );
+  }, [filteredQuotations, dateFilter, selectedMonth, selectedYear, selectedDecade]);
 
   // Handle status change for invoices
   const handleInvoiceStatusChange = async (invoiceId, newStatus) => {
@@ -292,22 +426,49 @@ const L1BMDashboard = () => {
         {/* Date & Org Filter UI */}
         <div className="flex w-full bg-white gap-4 p-6 rounded-lg shadow-md mb-8">
           <div className="w-full">
-            <label className="block text-sm font-medium text-blue-700 mb-1">Filter by Invoice Date:</label>
-            <select className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500" value={dateFilter} onChange={e => setDateFilter(e.target.value)} >
-              {DATE_FILTERS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
+            <label className="block text-sm font-medium text-blue-700 mb-1">Filter by Date Type:</label>
+            <select className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 bg-white" value={dateFilter} onChange={e => setDateFilter(e.target.value)} >
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="decadewise">Decadewise</option>
             </select>
-            {dateFilter === 'custom' && (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-blue-500 mb-1">From Date</label>
-                  <input type="date" className="block shadow-md w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm" value={customFrom} onChange={e => setCustomFrom(e.target.value)} placeholder="From" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-blue-500 mb-1">To Date</label>
-                  <input type="date" className="block w-full px-2 py-1 border border-gray-300 rounded-md shadow-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm" value={customTo} onChange={e => setCustomTo(e.target.value)} placeholder="To" min={customFrom} />
-                </div>
+            {dateFilter === 'monthly' && (
+              <div className="mt-2">
+                <label className="block text-xs font-medium text-blue-500 mb-1">Select Month</label>
+                <input
+                  type="month"
+                  className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm"
+                  value={selectedMonth}
+                  onChange={e => setSelectedMonth(e.target.value)}
+                />
+              </div>
+            )}
+            {dateFilter === 'yearly' && (
+              <div className="mt-2">
+                <label className="block text-xs font-medium text-blue-500 mb-1">Select Year</label>
+                <select
+                  className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
+                  value={selectedYear}
+                  onChange={e => setSelectedYear(Number(e.target.value))}
+                >
+                  {yearOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {dateFilter === 'decadewise' && (
+              <div className="mt-2">
+                <label className="block text-xs font-medium text-blue-500 mb-1">Select Decade</label>
+                <select
+                  className="block w-full px-3 py-2 border border-gray-300 rounded-md outline-none shadow-md focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
+                  value={selectedDecade}
+                  onChange={e => setSelectedDecade(Number(e.target.value))}
+                >
+                  {decadeOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
               </div>
             )}
           </div>
@@ -469,19 +630,20 @@ const L1BMDashboard = () => {
               </p>
             </div>
           </div>
-          {/* Line Chart */}
+          {/* Invoice Bar Chart */}
           <div className="bg-white p-4 rounded-lg shadow">
-            <h2 className="text-lg font-semibold text-blue-700">Invoice Grand Total Over Time</h2><hr className='mb-2'/>
+            <h2 className="text-lg font-semibold text-blue-700">Invoice Grand Total</h2><hr className='mb-2'/>
             <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={lineChartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+              <BarChart data={aggregatedInvoiceData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="invoiceDate" />
+                <XAxis dataKey="label" />
                 <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="grandTotal" stroke="#60a5fa" name="Grand Total" strokeWidth={4} />
-                <Line type="monotone" dataKey="totalAmount" stroke="#06b6d4" name="Total Amount (Before Tax)" strokeDasharray="5 5" strokeWidth={2} />
-                <Line type="monotone" dataKey="taxAmount" stroke="#ec4899" name="Total Tax Amount" strokeDasharray="2 2" strokeWidth={2} />
-              </LineChart>
+                <Tooltip formatter={(value) => `₹${value.toLocaleString('en-IN')}`} />
+                <Legend />
+                <Bar dataKey="grandTotal" fill="#60a5fa" name="Grand Total" />
+                <Bar dataKey="totalAmount" fill="#06b6d4" name="Total Amount (Before Tax)" />
+                <Bar dataKey="taxAmount" fill="#ec4899" name="Total Tax Amount" />
+              </BarChart>
             </ResponsiveContainer>
           </div>
           <br />
@@ -492,20 +654,20 @@ const L1BMDashboard = () => {
             <div className="col-span-1">
               {renderPie(invoiceStatusData, 'Invoices by Status', PIE_CHART_PALETTES.invoiceStatus)}
             </div>
-            {/* Status-based Line Chart */}
+            {/* Status-based Bar Chart */}
             <div className="col-span-2 bg-white p-4 rounded-lg shadow flex flex-col">
-              <h2 className="text-lg font-semibold text-cyan-700">Total Amount by Status Over Time</h2><hr className='mb-2'/>
+              <h2 className="text-lg font-semibold text-cyan-700">Total Amount by Status</h2><hr className='mb-2'/>
               <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={statusLineChartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                <BarChart data={aggregatedInvoiceData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="invoiceDate" />
+                  <XAxis dataKey="label" />
                   <YAxis />
-                  <Tooltip />
+                  <Tooltip formatter={(value) => `₹${value.toLocaleString('en-IN')}`} />
                   <Legend />
-                  {invoiceStatuses.map((status, idx) => (
-                    <Line key={status} type="monotone" dataKey={status} name={status.charAt(0).toUpperCase() + status.slice(1)} stroke={PIE_CHART_PALETTES.invoiceStatus[idx % PIE_CHART_PALETTES.invoiceStatus.length]} strokeWidth={2} dot={false} />
-                  ))}
-                </LineChart>
+                  <Bar dataKey="draft" stackId="statusStack" fill="#fbbf24" name="Draft" />
+                  <Bar dataKey="submitted" stackId="statusStack" fill="#60a5fa" name="Submitted" />
+                  <Bar dataKey="cleared" stackId="statusStack" fill="#34d399" name="Cleared" />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
@@ -640,17 +802,18 @@ const L1BMDashboard = () => {
             </div>
           </div>
           
-          {/* Quotation Line Chart */}
+          {/* Quotation Bar Chart */}
           <div className="bg-white p-4 rounded-lg shadow mb-8">
-            <h2 className="text-lg font-semibold mb-2 text-purple-700">Quoted Value Over Time</h2>
+            <h2 className="text-lg font-semibold mb-2 text-purple-700">Quoted Value</h2>
             <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={quotationLineChartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+              <BarChart data={aggregatedQuotationData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="invoiceDate" />
+                <XAxis dataKey="label" />
                 <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="grandTotal" stroke="#a78bfa" name="Grand Total" />
-              </LineChart>
+                <Tooltip formatter={(value) => `₹${value.toLocaleString('en-IN')}`} />
+                <Legend />
+                <Bar dataKey="grandTotal" fill="#a78bfa" name="Grand Total" />
+              </BarChart>
             </ResponsiveContainer>
           </div>
           {/* Quotation Pie Charts */}
