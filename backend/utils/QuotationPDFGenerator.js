@@ -40,7 +40,10 @@ async function generateQuotationPDF(data) {
 
 function generateHTML(data) {
   const discount = data.discount || 0;
-  const taxableValue = data.totalAmount - discount;
+  const taxableValue = Math.max(0, (data.totalAmount || 0) - discount);
+  const isTaxApplied = data.applyTax === 'yes' || data.applyTax === true;
+  const taxAmount = isTaxApplied ? taxableValue * 0.18 : 0;
+  const grandTotal = taxableValue + taxAmount;
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -416,34 +419,34 @@ function generateHTML(data) {
               ${data.taxType === 'IGST' ? `
                 <div class="totals-row">
                   <div>IGST @ 18%:</div>
-                  <div>₹${formatCurrency(data.taxAmount).replace('₹ ', '')}</div>
+                  <div>₹${formatCurrency(taxAmount).replace('₹ ', '')}</div>
                 </div>
               ` : `
                 <div class="totals-row">
                   <div>CGST @ 9%:</div>
-                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(taxableValue * 0.09).replace('₹ ', '')}</div>
+                  <div>₹${formatCurrency(taxAmount / 2).replace('₹ ', '')}</div>
                 </div>
                 <div class="totals-row">
                   <div>SGST @ 9%:</div>
-                  <div>₹${data.taxAmount === 0 ? '0.00' : formatCurrency(taxableValue * 0.09).replace('₹ ', '')}</div>
+                  <div>₹${formatCurrency(taxAmount / 2).replace('₹ ', '')}</div>
                 </div>
               `}
               <div class="totals-row">
                 <div>Total Tax:</div>
-                <div>₹${formatCurrency(data.taxAmount).replace('₹ ', '')}</div>
+                <div>₹${formatCurrency(taxAmount).replace('₹ ', '')}</div>
               </div>
             </div>
             
             <div class="totals-row grand-total">
               <div>Grand Total:</div>
-              <div>₹${formatCurrency(data.grandTotal).replace('₹ ', '')}</div>
+              <div>₹${formatCurrency(grandTotal).replace('₹ ', '')}</div>
             </div>
           </div>
         </div>
 
         <!-- Amount in Words -->
         <div class="amount-in-words">
-          <strong>Amount in Words:</strong> ${numberToWords(data.grandTotal)} Rupees Only
+          <strong>Amount in Words:</strong> ${numberToWords(grandTotal)} Rupees Only
         </div>
 
         <!-- Bank Details -->

@@ -218,6 +218,20 @@ router.get('/invoice/pdf/:id', verifyToken, async (req, res) => {
 // Update an invoice
 router.put('/invoice/:id', verifyToken, async (req, res) => {
   try {
+    if (req.body.items) {
+      const totalAmount = req.body.items.reduce((sum, item) => sum + (item.amount || 0), 0);
+      const discount = parseFloat(req.body.discount) || 0;
+      const taxableValue = Math.max(0, totalAmount - discount);
+      let taxAmount = 0;
+      if (req.body.applyTax === 'yes') {
+        taxAmount = taxableValue * 0.18;
+      }
+      const grandTotal = taxableValue + taxAmount;
+      req.body.totalAmount = totalAmount;
+      req.body.taxAmount = taxAmount;
+      req.body.grandTotal = grandTotal;
+    }
+
     const updatedInvoice = await Invoice.findByIdAndUpdate(
       req.params.id,
       { ...req.body, updatedAt: Date.now() },

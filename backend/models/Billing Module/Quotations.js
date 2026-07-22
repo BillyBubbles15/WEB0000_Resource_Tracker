@@ -102,8 +102,8 @@ router.post('/quotation', verifyToken, async (req, res) => {
     // Calculate totals if not provided
     if (!req.body.totalAmount || !req.body.taxAmount || !req.body.grandTotal) {
       const totalAmount = req.body.items.reduce((sum, item) => sum + (item.amount || 0), 0);
-      const discount = req.body.discount || 0;
-      const taxableValue = totalAmount - discount;
+      const discount = parseFloat(req.body.discount) || 0;
+      const taxableValue = Math.max(0, totalAmount - discount);
       let taxAmount = 0;
       if (req.body.applyTax === 'yes') {
         taxAmount = taxableValue * 0.18;
@@ -192,14 +192,13 @@ router.put('/quotation/:id', verifyToken, async (req, res) => {
     // Recalculate totals if items were updated
     if (req.body.items) {
       const totalAmount = req.body.items.reduce((sum, item) => sum + (item.amount || 0), 0);
+      const discount = parseFloat(req.body.discount) || 0;
+      const taxableValue = Math.max(0, totalAmount - discount);
       let taxAmount = 0;
-      let grandTotal = totalAmount;
       if (req.body.applyTax === 'yes') {
-        taxAmount = totalAmount * 0.18;
-        grandTotal = totalAmount + taxAmount;
+        taxAmount = taxableValue * 0.18;
       }
-      const discount = req.body.discount || 0;
-      grandTotal = grandTotal - discount;
+      const grandTotal = taxableValue + taxAmount;
       req.body.totalAmount = totalAmount;
       req.body.taxAmount = taxAmount;
       req.body.grandTotal = grandTotal;

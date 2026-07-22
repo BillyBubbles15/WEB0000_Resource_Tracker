@@ -275,7 +275,7 @@ const L1BMQuotations = () => {
   // Calculate total amount
   const totalAmount = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
   const discount = parseFloat(formData.discount) || 0;
-  const taxableValue = totalAmount - discount;
+  const taxableValue = Math.max(0, totalAmount - discount);
   const taxAmount = formData.applyTax === 'yes' ? taxableValue * 0.18 : 0;
   const cgstAmount = formData.taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
   const sgstAmount = formData.taxType === 'CGST_SGST' ? taxAmount / 2 : 0;
