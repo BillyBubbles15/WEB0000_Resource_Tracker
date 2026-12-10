@@ -4,6 +4,11 @@ const mongoose = require('mongoose');
 
 const verifyToken = require('../../middleware/verifyToken');
 const { generateQuotationPDF } = require('../../utils/QuotationPDFGenerator');
+const {
+  formatQuotationNumber,
+  getNextQuotationSequence,
+  normalizeFiscalYear,
+} = require('../../utils/billingNumberUtils');
 
 // Quotation Schema
 const quotationSchema = new mongoose.Schema({
@@ -129,6 +134,26 @@ router.post('/quotation', verifyToken, async (req, res) => {
       console.error('Error creating quotation:', error);
       res.status(500).json({ message: 'Server error' });
     }
+  }
+});
+
+// Next quotation number for a fiscal year
+router.get('/quotation/next-number', verifyToken, async (req, res) => {
+  try {
+    const fiscalYear = normalizeFiscalYear(req.query.fiscalYear);
+    if (!fiscalYear) {
+      return res.status(400).json({ message: 'fiscalYear query parameter is required (e.g. 26/27)' });
+    }
+    const quotations = await Quotation.find({}, 'quotationNumber').lean();
+    const sequence = getNextQuotationSequence(quotations, fiscalYear);
+    res.json({
+      fiscalYear,
+      sequence,
+      quotationNumber: formatQuotationNumber(sequence, fiscalYear),
+    });
+  } catch (error) {
+    console.error('Error generating next quotation number:', error);
+    res.status(500).json({ message: 'Server error' });
   }
 });
 

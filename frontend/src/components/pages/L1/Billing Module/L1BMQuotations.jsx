@@ -11,6 +11,10 @@ import { IoCaretForwardOutline, IoCaretBack } from "react-icons/io5";
 import { LiaFileInvoiceDollarSolid } from "react-icons/lia";
 
 import L1Layout from '../../Navbar/L1/L1Layout';
+import {
+  normalizeFiscalYear,
+  parseQuotationNumber,
+} from '../../../../utils/billingNumberUtils';
 
 const L1BMQuotations = () => {
   const { enqueueSnackbar } = useSnackbar();
@@ -34,6 +38,7 @@ const L1BMQuotations = () => {
   const [formData, setFormData] = useState({
     quotationName: '',
     quotationNumber: '',
+    fiscalYear: '',
     invoiceDate: '',
     termsAndConditions: '',
     companyLogo: '',
@@ -153,6 +158,40 @@ const L1BMQuotations = () => {
     fetchQuotations();
   }, [apiBaseUrl, Token, enqueueSnackbar]);
 
+  useEffect(() => {
+    if (editMode) return;
+    const year = normalizeFiscalYear(formData.fiscalYear);
+    if (!year) {
+      setFormData((prev) =>
+        prev.quotationNumber === '' ? prev : { ...prev, quotationNumber: '' }
+      );
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await axios.get(`${apiBaseUrl}/api/quotation/next-number`, {
+          params: { fiscalYear: year },
+          headers: { Authorization: `Bearer ${Token}` },
+        });
+        if (!cancelled && response.data?.quotationNumber) {
+          setFormData((prev) =>
+            prev.quotationNumber === response.data.quotationNumber
+              ? prev
+              : { ...prev, quotationNumber: response.data.quotationNumber }
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Error fetching next quotation number:', error);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editMode, formData.fiscalYear, apiBaseUrl, Token]);
+
   // Handle edit click
   const handleEditClick = (quotation) => {
     setLoading(true);
@@ -161,9 +200,11 @@ const L1BMQuotations = () => {
       setEditMode(true);
 
       // Set form data
+      const parsedNumber = parseQuotationNumber(quotation.quotationNumber);
       setFormData({
         quotationName: quotation.quotationName,
         quotationNumber: quotation.quotationNumber,
+        fiscalYear: parsedNumber?.fiscalYear || '',
         invoiceDate: quotation.invoiceDate.split('T')[0],
         termsAndConditions: quotation.termsAndConditions || '',
         companyLogo: quotation.billedFrom.companyLogo,
@@ -368,8 +409,8 @@ const L1BMQuotations = () => {
         return;
       }
 
-      if (!formData.quotationNumber) {
-        enqueueSnackbar('Quotation/Invoice Number is required', { variant: 'error' });
+      if (!formData.fiscalYear?.trim()) {
+        enqueueSnackbar('Fiscal year is required (e.g. 26/27)', { variant: 'error' });
         return;
       }
 
@@ -398,6 +439,27 @@ const L1BMQuotations = () => {
           enqueueSnackbar(`Valid rate is required for item ${i + 1}`, { variant: 'error' });
           return;
         }
+      }
+
+      let quotationNumber = formData.quotationNumber;
+      const fiscalYear = normalizeFiscalYear(formData.fiscalYear);
+
+      if (!editMode) {
+        try {
+          const nextRes = await axios.get(`${apiBaseUrl}/api/quotation/next-number`, {
+            params: { fiscalYear },
+            headers: { Authorization: `Bearer ${Token}` },
+          });
+          quotationNumber = nextRes.data?.quotationNumber;
+        } catch (nextErr) {
+          enqueueSnackbar('Could not generate quotation number. Try again.', { variant: 'error' });
+          return;
+        }
+      }
+
+      if (!quotationNumber) {
+        enqueueSnackbar('Quotation number could not be generated. Enter fiscal year.', { variant: 'error' });
+        return;
       }
 
       // Prepare data for submission
@@ -444,7 +506,7 @@ const L1BMQuotations = () => {
 
         // Quotation Details - Ensure these match formData state keys exactly
         quotationName: formData.quotationName,
-        quotationNumber: formData.quotationNumber,
+        quotationNumber,
         invoiceDate: formData.invoiceDate,
         termsAndConditions: formData.termsAndConditions,
 
@@ -502,7 +564,7 @@ const L1BMQuotations = () => {
           const url = window.URL.createObjectURL(new Blob([pdfResponse.data]));
           const link = document.createElement('a');
           link.href = url;
-          link.setAttribute('download', `Quotation_${formData.quotationNumber}_${formData.quotationName}.pdf`);
+          link.setAttribute('download', `Quotation_${quotationNumber}_${formData.quotationName}.pdf`);
           document.body.appendChild(link);
           link.click();
           link.parentNode.removeChild(link);
@@ -550,6 +612,7 @@ const L1BMQuotations = () => {
     setFormData({
       quotationName: '',
       quotationNumber: '',
+      fiscalYear: '',
       invoiceDate: '',
       termsAndConditions: '',
       companyLogo: '',
@@ -780,8 +843,28 @@ const L1BMQuotations = () => {
                 </div>
 
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fiscal Year *</label>
+                  <input
+                    type="text"
+                    name="fiscalYear"
+                    value={formData.fiscalYear}
+                    onChange={handleFormChange}
+                    className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    placeholder="e.g. 26/27"
+                    required
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Quotation Number *</label>
-                  <input type="text" name="quotationNumber" value={formData.quotationNumber} onChange={handleFormChange} className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="e.g. QTN-2023-001" required />
+                  <input
+                    type="text"
+                    name="quotationNumber"
+                    value={formData.quotationNumber}
+                    readOnly
+                    className="w-full px-4 py-2 border outline-none border-gray-200 rounded-lg bg-gray-50 text-gray-700"
+                    placeholder="Auto-generated (WEBINN-01-26/27)"
+                    required
+                  />
                 </div>
 
                 <div>

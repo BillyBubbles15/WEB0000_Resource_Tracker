@@ -9,6 +9,11 @@ import Select from 'react-select';
 import { FiPlus, FiX, FiEdit, FiTrash2, FiDownload } from 'react-icons/fi';
 
 import L1Layout from '../../Navbar/L1/L1Layout';
+import {
+    normalizeFiscalYear,
+    parseInvoiceNumber,
+    parseQuotationNumber,
+} from '../../../../utils/billingNumberUtils';
 
 const L1BMInvoices = () => {
     const { enqueueSnackbar } = useSnackbar();
@@ -56,6 +61,7 @@ const L1BMInvoices = () => {
         try {
             setLoadingInvoices(true);
             const response = await axios.get(`${apiBaseUrl}/api/invoice`, {
+                params: { all: true },
                 headers: { Authorization: `Bearer ${Token}` }
             });
             if (Array.isArray(response.data.invoices)) {
@@ -218,9 +224,12 @@ const L1BMInvoices = () => {
         const savedQuotation = localStorage.getItem('invoiceFromQuotation');
         if (savedQuotation) {
             const quotation = JSON.parse(savedQuotation);
+            const parsedQuote = parseQuotationNumber(quotation.quotationNumber || '');
             return {
                 invoiceName: quotation.quotationName || '',
                 invoiceNumber: '',
+                invoiceType: 'TAX INVOICE',
+                fiscalYear: parsedQuote?.fiscalYear || '',
                 invoiceDate: '',
                 poDate: '',
                 poNumber: '',
@@ -241,6 +250,8 @@ const L1BMInvoices = () => {
         return {
             invoiceName: '',
             invoiceNumber: '',
+            invoiceType: 'TAX INVOICE',
+            fiscalYear: '',
             invoiceDate: '',
             poDate: '',
             poNumber: '',
@@ -302,6 +313,41 @@ const L1BMInvoices = () => {
         const savedQuotation = localStorage.getItem('invoiceFromQuotation');
         return savedQuotation ? JSON.parse(savedQuotation).shippedTo : null;
     });
+
+    useEffect(() => {
+        if (editMode) return;
+        const year = normalizeFiscalYear(formData.fiscalYear);
+        if (!year) {
+            setFormData((prev) =>
+                prev.invoiceNumber === '' ? prev : { ...prev, invoiceNumber: '' }
+            );
+            return;
+        }
+        const invoiceType = formData.invoiceType || 'TAX INVOICE';
+        let cancelled = false;
+        (async () => {
+            try {
+                const response = await axios.get(`${apiBaseUrl}/api/invoice/next-number`, {
+                    params: { fiscalYear: year, invoiceType },
+                    headers: { Authorization: `Bearer ${Token}` },
+                });
+                if (!cancelled && response.data?.invoiceNumber) {
+                    setFormData((prev) =>
+                        prev.invoiceNumber === response.data.invoiceNumber
+                            ? prev
+                            : { ...prev, invoiceNumber: response.data.invoiceNumber }
+                    );
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    console.error('Error fetching next invoice number:', error);
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [editMode, formData.fiscalYear, formData.invoiceType, apiBaseUrl, Token]);
 
     // Calculate totals
     const totalAmount = rows.reduce((sum, row) => sum + (row.amount || 0), 0);
@@ -439,8 +485,8 @@ const L1BMInvoices = () => {
                 return;
             }
 
-            if (!formData.invoiceNumber) {
-                enqueueSnackbar('Invoice Number is required', { variant: 'error' });
+            if (!formData.fiscalYear?.trim()) {
+                enqueueSnackbar('Fiscal year is required (e.g. 26/27)', { variant: 'error' });
                 return;
             }
 
@@ -474,6 +520,28 @@ const L1BMInvoices = () => {
                     enqueueSnackbar(`Valid rate is required for item ${i + 1}`, { variant: 'error' });
                     return;
                 }
+            }
+
+            let invoiceNumber = formData.invoiceNumber;
+            const fiscalYear = normalizeFiscalYear(formData.fiscalYear);
+            const invoiceType = formData.invoiceType || 'TAX INVOICE';
+
+            if (!editMode) {
+                try {
+                    const nextRes = await axios.get(`${apiBaseUrl}/api/invoice/next-number`, {
+                        params: { fiscalYear, invoiceType },
+                        headers: { Authorization: `Bearer ${Token}` },
+                    });
+                    invoiceNumber = nextRes.data?.invoiceNumber;
+                } catch (nextErr) {
+                    enqueueSnackbar('Could not generate invoice number. Try again.', { variant: 'error' });
+                    return;
+                }
+            }
+
+            if (!invoiceNumber) {
+                enqueueSnackbar('Invoice number could not be generated. Enter fiscal year.', { variant: 'error' });
+                return;
             }
 
             // Prepare data for submission
@@ -520,11 +588,13 @@ const L1BMInvoices = () => {
 
                 // Invoice Details
                 invoiceName: formData.invoiceName,
-                invoiceNumber: formData.invoiceNumber,
+                invoiceNumber,
                 invoiceDate: formData.invoiceDate,
                 poDate: formData.poDate,
                 poNumber: formData.poNumber,
                 vendorCode: formData.vendorCode,
+                invoiceType,
+                fiscalYear,
                 termsAndConditions: formData.termsAndConditions,
                 paymentInstructions: formData.paymentInstructions,
                 referenceNumber: formData.referenceNumber,
@@ -596,7 +666,7 @@ const L1BMInvoices = () => {
                     const url = window.URL.createObjectURL(new Blob([pdfResponse.data]));
                     const link = document.createElement('a');
                     link.href = url;
-                    link.setAttribute('download', `Invoice_${formData.invoiceNumber}_${formData.invoiceName}.pdf`);
+                    link.setAttribute('download', `Invoice_${invoiceNumber}_${formData.invoiceName}.pdf`);
                     document.body.appendChild(link);
                     link.click();
                     link.parentNode.removeChild(link);
@@ -634,6 +704,12 @@ const L1BMInvoices = () => {
         setFormData({
             invoiceName: '',
             invoiceNumber: '',
+            invoiceDate: '',
+            poDate: '',
+            poNumber: '',
+            vendorCode: '',
+            invoiceType: 'TAX INVOICE',
+            fiscalYear: '',
             invoiceDate: '',
             poDate: '',
             poNumber: '',
@@ -783,11 +859,117 @@ const L1BMInvoices = () => {
         }
     };
 
+    const handleConvertToTaxInvoice = async (performaInvoice) => {
+        const invoiceType = performaInvoice.invoiceType || 'TAX INVOICE';
+        if (invoiceType !== 'PERFORMA INVOICE') {
+            enqueueSnackbar('Only performa invoices can be converted to tax invoices', { variant: 'warning' });
+            return;
+        }
+        if (performaInvoice.convertedToTaxInvoiceId) {
+            enqueueSnackbar('This performa invoice was already converted to a tax invoice', { variant: 'info' });
+            return;
+        }
+
+        const fiscalYear =
+            performaInvoice.fiscalYear ||
+            parseInvoiceNumber(performaInvoice.invoiceNumber, invoiceType)?.fiscalYear;
+        if (!fiscalYear?.trim()) {
+            enqueueSnackbar('Could not determine fiscal year from the performa invoice', { variant: 'error' });
+            return;
+        }
+
+        if (!window.confirm('Create a new tax invoice from this performa? The performa will be kept and linked to the new tax invoice.')) {
+            return;
+        }
+
+        const year = normalizeFiscalYear(fiscalYear);
+        let newInvoiceNumber;
+        try {
+            const nextRes = await axios.get(`${apiBaseUrl}/api/invoice/next-number`, {
+                params: { fiscalYear: year, invoiceType: 'TAX INVOICE' },
+                headers: { Authorization: `Bearer ${Token}` },
+            });
+            newInvoiceNumber = nextRes.data?.invoiceNumber;
+        } catch (nextErr) {
+            enqueueSnackbar('Could not generate tax invoice number', { variant: 'error' });
+            return;
+        }
+        if (!newInvoiceNumber) {
+            enqueueSnackbar('Could not generate tax invoice number', { variant: 'error' });
+            return;
+        }
+        const today = new Date().toISOString().split('T')[0];
+
+        const submissionData = {
+            billedFrom: performaInvoice.billedFrom,
+            billedTo: performaInvoice.billedTo,
+            shippedTo: performaInvoice.shippedTo || null,
+            invoiceName: performaInvoice.invoiceName,
+            invoiceNumber: newInvoiceNumber,
+            invoiceType: 'TAX INVOICE',
+            fiscalYear: year,
+            invoiceDate: today,
+            poDate: performaInvoice.poDate,
+            poNumber: performaInvoice.poNumber,
+            vendorCode: performaInvoice.vendorCode,
+            termsAndConditions: performaInvoice.termsAndConditions,
+            paymentInstructions: performaInvoice.paymentInstructions,
+            referenceNumber: performaInvoice.invoiceNumber,
+            challanNo: performaInvoice.challanNo,
+            challanDate: performaInvoice.challanDate,
+            vehicleNumber: performaInvoice.vehicleNumber,
+            transporterName: performaInvoice.transporterName,
+            ewayBillNo: performaInvoice.ewayBillNo,
+            items: performaInvoice.items,
+            applyTax: performaInvoice.applyTax,
+            taxType: performaInvoice.taxType || 'CGST_SGST',
+            totalAmount: performaInvoice.totalAmount,
+            taxAmount: performaInvoice.taxAmount,
+            discount: performaInvoice.discount || 0,
+            grandTotal: performaInvoice.grandTotal,
+            status: 'draft',
+            sourcePerformaInvoiceId: performaInvoice._id,
+        };
+
+        try {
+            setLoadingInvoices(true);
+            const createResponse = await axios.post(`${apiBaseUrl}/api/invoice`, submissionData, {
+                headers: {
+                    Authorization: `Bearer ${Token}`,
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            await axios.put(
+                `${apiBaseUrl}/api/invoice/${performaInvoice._id}`,
+                { convertedToTaxInvoiceId: createResponse.data._id },
+                { headers: { Authorization: `Bearer ${Token}` } }
+            );
+
+            enqueueSnackbar(`Tax invoice ${newInvoiceNumber} created from performa`, { variant: 'success' });
+            await fetchInvoices();
+        } catch (error) {
+            console.error('Convert to tax invoice error:', error);
+            enqueueSnackbar(
+                error.response?.data?.message || 'Failed to convert performa to tax invoice',
+                { variant: 'error' }
+            );
+        } finally {
+            setLoadingInvoices(false);
+        }
+    };
+
     const handleEditInvoice = (invoice) => {
         setEditMode(true);
+        const parsed = parseInvoiceNumber(
+            invoice.invoiceNumber,
+            invoice.invoiceType || 'TAX INVOICE'
+        );
         setFormData({
             invoiceName: invoice.invoiceName,
             invoiceNumber: invoice.invoiceNumber,
+            invoiceType: invoice.invoiceType || 'TAX INVOICE',
+            fiscalYear: invoice.fiscalYear || parsed?.fiscalYear || '',
             invoiceDate: invoice.invoiceDate ? invoice.invoiceDate.split('T')[0] : '',
             poDate: invoice.poDate ? invoice.poDate.split('T')[0] : '',
             poNumber: invoice.poNumber || '',
@@ -897,14 +1079,40 @@ const L1BMInvoices = () => {
                                 </div>
 
                                 <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Type *</label>
+                                    <select
+                                        name="invoiceType"
+                                        value={formData.invoiceType || 'TAX INVOICE'}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+                                    >
+                                        <option value="TAX INVOICE">TAX INVOICE</option>
+                                        <option value="PERFORMA INVOICE">PERFORMA INVOICE</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Fiscal Year *</label>
+                                    <input
+                                        type="text"
+                                        name="fiscalYear"
+                                        value={formData.fiscalYear}
+                                        onChange={handleFormChange}
+                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                        placeholder="e.g. 26/27"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Number *</label>
                                     <input
                                         type="text"
                                         name="invoiceNumber"
                                         value={formData.invoiceNumber}
-                                        onChange={handleFormChange}
-                                        className="w-full px-4 py-2 border outline-none border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                                        placeholder="e.g. INV-2023-001"
+                                        readOnly
+                                        className="w-full px-4 py-2 border outline-none border-gray-200 rounded-lg bg-gray-50 text-gray-700"
+                                        placeholder="Auto-generated"
                                         required
                                     />
                                 </div>
@@ -1408,6 +1616,7 @@ const L1BMInvoices = () => {
                                 <thead className="bg-gray-950">
                                     <tr>
                                         <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Number</th>
+                                        <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Type</th>
                                         <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Billed From</th>
                                         <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Invoice details</th>
                                         <th className="px-3 py-3 border border-gray-400 text-center text-xs font-medium text-gray-100 uppercase tracking-wider">Date</th>
@@ -1421,6 +1630,9 @@ const L1BMInvoices = () => {
                                         currentItems.map((invoice) => (
                                             <tr key={invoice._id} className="hover:bg-blue-100 even:bg-gray-100">
                                                 <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm text-gray-500">{invoice.invoiceNumber}</td>
+                                                <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-xs text-gray-600">
+                                                    {invoice.invoiceType || 'TAX INVOICE'}
+                                                </td>
                                                 <td className="px-6 py-2 border border-gray-400 whitespace-nowrap">
                                                     <h1 className="text-sm text-gray-900">{invoice.billedFrom.companyName}</h1>
                                                     <h1 className="text-sm text-gray-500">{invoice.billedFrom.companyType}</h1>
@@ -1444,9 +1656,18 @@ const L1BMInvoices = () => {
                                                     </select>
                                                 </td>
                                                 <td className="px-6 py-2 border border-gray-400 whitespace-nowrap text-sm font-medium">
-                                                    <div className="flex space-x-3">
+                                                    <div className="flex space-x-3 items-center">
                                                         <button onClick={() => handleEditInvoice(invoice)} className="text-blue-600 hover:text-blue-900" title="Edit"><FiEdit size={18} /></button>
                                                         <button onClick={() => handleDownloadInvoice(invoice)} className="text-green-600 hover:text-green-900" title="Download PDF"><FiDownload size={18} /></button>
+                                                        {(invoice.invoiceType || 'TAX INVOICE') === 'PERFORMA INVOICE' && !invoice.convertedToTaxInvoiceId && (
+                                                            <button
+                                                                onClick={() => handleConvertToTaxInvoice(invoice)}
+                                                                className="text-amber-600 hover:text-amber-900 text-xs font-semibold px-1"
+                                                                title="Convert to Tax Invoice"
+                                                            >
+                                                                → Tax
+                                                            </button>
+                                                        )}
                                                         <button onClick={() => handleDeleteInvoice(invoice._id)} className="text-red-600 hover:text-red-900" title="Delete"><FiTrash2 size={18} /></button>
                                                     </div>
                                                 </td>
@@ -1454,7 +1675,7 @@ const L1BMInvoices = () => {
                                         ))
                                     ) : (
                                         <tr>
-                                            <td colSpan="6" className="px-6 py-4 text-center text-sm text-gray-500">No invoices match your filters. Try adjusting your search criteria.</td>
+                                            <td colSpan="8" className="px-6 py-4 text-center text-sm text-gray-500">No invoices match your filters. Try adjusting your search criteria.</td>
                                         </tr>
                                     )}
                                 </tbody>

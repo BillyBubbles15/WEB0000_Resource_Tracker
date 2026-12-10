@@ -75,38 +75,82 @@ const Login = () => {
                 <img className='w-1/4 p-4' src={logo} alt="WebInn Logo" />
             </div>
 
-            <div className='w-1/2 flex flex-col'>
-                <div className="w-full">
-                    <h1 className='bg-blue-600 text-center text-white py-2 m-2 rounded-md shadow-md shadow-gray-400 text-2xl font-semibold'>Login</h1>
+            <div className='w-1/2 flex flex-col items-center justify-center bg-[#f8f9fb] px-8'>
+                <div className="w-full max-w-[420px] mb-8 text-center">
+                    <h1 className="text-3xl font-bold text-blue-600 tracking-tight">Login</h1>
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-blue-600" aria-hidden />
                 </div>
 
-                <div className='flex flex-1 items-center justify-center'>
-                    <div className='w-1/2 max-w-md'>
-                        <div className='mb-4'>
-                            <label htmlFor="email" className='block text-md font-semibold text-gray-700 mb-1 ml-[8%]'>Email:</label>
-                            <div className='flex items-center'>
-                                <FaUser size={26} />
-                                <input onKeyDown={handleKeyPress} id="email" className='ml-2 w-full border border-gray-300 rounded-md p-3 shadow-md outline-none' value={email} type="text" placeholder='Enter Email' onChange={(e) => setEmail(e.target.value)} />
-                            </div>
-                        </div>
-
-                        <div className='mb-2'>
-                            <label htmlFor="password" className='block text-md font-semibold text-gray-700 mb-1 ml-[8%]'>Password:</label>
-                            <div className='flex items-center relative'>
-                                <FaLock size={26} />
-                                <input onKeyDown={handleKeyPress} id="password" className='ml-2 w-full border border-gray-300 rounded-md p-3 shadow-md outline-none pr-10' value={password} type={showPassword ? 'text' : 'password'} placeholder='Enter Password' onChange={(e) => setPassword(e.target.value)} />
-                                <button type="button" className="absolute right-3" onClick={() => setShowPassword(prev => !prev)} > {showPassword ? <FaEyeSlash /> : <FaEye />} </button>
-                            </div>
-                        </div>
-
-                        <div className='text-right mb-6'>
-                            <span onClick={forgotpw} className='text-sm underline text-blue-600 hover:text-pink-600 cursor-pointer'> Forgot Password? </span>
-                        </div>
-        
-                        <div className="flex justify-center">
-                            <button onClick={handleLogin} className='px-8 py-2 rounded-sm text-white bg-blue-600 hover:bg-blue-900 shadow-md'>Login</button>
+                <div className="w-full max-w-[420px] bg-white border border-gray-200 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] px-10 py-10">
+                    <div className='mb-6'>
+                        <label htmlFor="email" className='block text-sm font-medium text-gray-600 mb-2'>
+                            Email
+                        </label>
+                        <div className='relative'>
+                            <FaUser
+                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                                size={16}
+                            />
+                            <input
+                                onKeyDown={handleKeyPress}
+                                id="email"
+                                className='w-full border border-gray-200 rounded-lg py-3 pl-10 pr-4 text-gray-800 placeholder:text-gray-400 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all'
+                                value={email}
+                                type="text"
+                                placeholder='Enter Email'
+                                onChange={(e) => setEmail(e.target.value)}
+                                autoComplete="email"
+                            />
                         </div>
                     </div>
+
+                    <div className='mb-2'>
+                        <label htmlFor="password" className='block text-sm font-medium text-gray-600 mb-2'>
+                            Password
+                        </label>
+                        <div className='relative'>
+                            <FaLock
+                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                                size={16}
+                            />
+                            <input
+                                onKeyDown={handleKeyPress}
+                                id="password"
+                                className='w-full border border-gray-200 rounded-lg py-3 pl-10 pr-11 text-gray-800 placeholder:text-gray-400 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all'
+                                value={password}
+                                type={showPassword ? 'text' : 'password'}
+                                placeholder='Enter Password'
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete="current-password"
+                            />
+                            <button
+                                type="button"
+                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                                onClick={() => setShowPassword((prev) => !prev)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            >
+                                {showPassword ? <FaEyeSlash size={17} /> : <FaEye size={17} />}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className='text-right mb-8 mt-3'>
+                        <button
+                            type="button"
+                            onClick={forgotpw}
+                            className='text-sm text-blue-600 underline hover:text-blue-800 bg-transparent border-0 p-0 cursor-pointer'
+                        >
+                            Forgot Password?
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleLogin}
+                        className='w-full py-3.5 rounded-full text-white text-base font-semibold bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-200/80 transition-colors'
+                    >
+                        Login
+                    </button>
                 </div>
             </div>
         </div>

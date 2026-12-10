@@ -4,6 +4,12 @@ const mongoose = require('mongoose');
 
 const verifyToken = require('../../middleware/verifyToken');
 const { generateInvoicePDF } = require('../../utils/InvoicePDFGenerator');
+const {
+  buildInvoiceNumber,
+  getNextPerformaInvoiceSequence,
+  getNextTaxInvoiceSequence,
+  normalizeFiscalYear,
+} = require('../../utils/billingNumberUtils');
 
 // Invoice Schema
 const invoiceSchema = new mongoose.Schema({
@@ -50,6 +56,12 @@ const invoiceSchema = new mongoose.Schema({
   // Invoice Details
   invoiceName: { type: String, required: true },
   invoiceNumber: { type: String, required: true, unique: true },
+  invoiceType: {
+    type: String,
+    enum: ['TAX INVOICE', 'PERFORMA INVOICE'],
+    default: 'TAX INVOICE',
+  },
+  fiscalYear: String,
   invoiceDate: { type: Date, required: true },
   poDate: Date,
   poNumber: String,
@@ -151,22 +163,55 @@ router.post('/invoice', verifyToken, async (req, res) => {
   }
 });
 
+// Next invoice number for fiscal year and type
+router.get('/invoice/next-number', verifyToken, async (req, res) => {
+  try {
+    const fiscalYear = normalizeFiscalYear(req.query.fiscalYear);
+    const invoiceType = req.query.invoiceType === 'PERFORMA INVOICE' ? 'PERFORMA INVOICE' : 'TAX INVOICE';
+    if (!fiscalYear) {
+      return res.status(400).json({ message: 'fiscalYear query parameter is required (e.g. 26/27)' });
+    }
+    const invoices = await Invoice.find({}, 'invoiceNumber invoiceType').lean();
+    const sequence =
+      invoiceType === 'PERFORMA INVOICE'
+        ? getNextPerformaInvoiceSequence(invoices, fiscalYear)
+        : getNextTaxInvoiceSequence(invoices, fiscalYear);
+    res.json({
+      fiscalYear,
+      invoiceType,
+      sequence,
+      invoiceNumber: buildInvoiceNumber(invoiceType, sequence, fiscalYear),
+    });
+  } catch (error) {
+    console.error('Error generating next invoice number:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get all invoices
 router.get('/invoice', verifyToken, async (req, res) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-    const invoices = await Invoice.find()
+    const { page = 1, limit: limitParam, all } = req.query;
+    const fetchAll = all === 'true' || all === '1';
+    const limit = fetchAll ? 0 : (parseInt(limitParam, 10) || 20);
+    const pageNum = parseInt(page, 10) || 1;
+
+    let query = Invoice.find()
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
       .populate('createdBy', 'name email');
-    
+
+    if (!fetchAll && limit > 0) {
+      query = query.limit(limit).skip((pageNum - 1) * limit);
+    }
+
+    const invoices = await query;
     const count = await Invoice.countDocuments();
-    
+
     res.json({
       invoices,
-      totalPages: Math.ceil(count / limit),
-      currentPage: page
+      totalPages: fetchAll ? 1 : Math.ceil(count / limit),
+      currentPage: fetchAll ? 1 : pageNum,
+      totalCount: count,
     });
   } catch (error) {
     console.error('Error fetching invoices:', error);

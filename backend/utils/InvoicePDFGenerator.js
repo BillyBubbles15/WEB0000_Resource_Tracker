@@ -343,7 +343,7 @@ function generateInvoiceHTML(data) {
           </div>
           
           <div class="document-info">
-            <div class="document-title">INVOICE</div>
+            <div class="document-title">${data.invoiceType || 'TAX INVOICE'}</div>
             <div class="document-details">
               <div><strong>Invoice No:</strong> ${data.invoiceNumber}</div>
               <div><strong>Date:</strong> ${formatDate(data.invoiceDate)}</div>
